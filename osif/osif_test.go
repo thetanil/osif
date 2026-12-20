@@ -1,0 +1,230 @@
+package osif
+
+import (
+	"bytes"
+	"encoding/binary"
+	"encoding/json"
+	"errors"
+	"math"
+	"strings"
+	"testing"
+)
+
+func sine(n int, rate, hz float64, amp float64) []int32 {
+	s := make([]int32, n)
+	for i := range s {
+		s[i] = int32(math.Round(amp * 32767 * math.Sin(2*math.Pi*hz*float64(i)/rate)))
+	}
+	return s
+}
+
+const testDoc = `{"format":"OSIF","version":"0.1.0",
+ "regions":[{"id":"a","start":0,"end":1000,"loop":{"start":100,"end":900,"mode":"pingpong"}}],
+ "instruments":[{"id":"i","keymap":[{"keys":[0,127],"region":"a"}],"unknownField":1}],
+ "annotations":{"org.example.x":{"version":"1"}}}`
+
+// build returns a FLAC stream of the samples with doc embedded, after filling
+// in the audio object from STREAMINFO.
+func build(t *testing.T, samples [][]int32, doc string, edit func(map[string]any)) []byte {
+	t.Helper()
+	flac, err := EncodePCM(samples, 44100, 16)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, err := StreamInfoAudio(flac)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var m map[string]any
+	if err := json.Unmarshal([]byte(doc), &m); err != nil {
+		t.Fatal(err)
+	}
+	m["audio"] = a
+	if edit != nil {
+		edit(m)
+	}
+	b, _ := json.Marshal(m)
+	out, err := Embed(flac, b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+func TestRoundTrip(t *testing.T) {
+	left, right := sine(10000, 44100, 440, 0.5), sine(10000, 44100, 220, 0.25)
+	data := build(t, [][]int32{left, right}, testDoc, nil)
+	f, err := Read(bytes.NewReader(data))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f.Channels != 2 || f.Frames != 10000 || f.SampleRate != 44100 || f.BitsPerSample != 16 {
+		t.Fatalf("stream info: %+v", f)
+	}
+	for i := range left {
+		if f.Samples[0][i] != left[i] || f.Samples[1][i] != right[i] {
+			t.Fatalf("sample %d differs", i)
+		}
+	}
+	if f.Doc.Regions[0].Loop.Mode != "pingpong" || f.Doc.Instruments[0].ID != "i" {
+		t.Fatalf("document: %+v", f.Doc)
+	}
+	// Embedding again replaces the OSIF block rather than adding one.
+	again, err := Embed(data, f.RawDoc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Read(bytes.NewReader(again)); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestEightAndTwentyFourBit(t *testing.T) {
+	for _, bits := range []int{8, 24} {
+		s := make([]int32, 500)
+		full := int32(1) << (bits - 1)
+		for i := range s {
+			s[i] = int32(i%200)*full/100 - full
+		}
+		flac, err := EncodePCM([][]int32{s}, 22050, bits)
+		if err != nil {
+			t.Fatal(err)
+		}
+		a, err := StreamInfoAudio(flac)
+		if err != nil {
+			t.Fatal(err)
+		}
+		doc := map[string]any{"format": "OSIF", "version": "0.1.0", "audio": a, "regions": []any{}, "instruments": []any{}}
+		b, _ := json.Marshal(doc)
+		data, _ := Embed(flac, b)
+		f, err := Read(bytes.NewReader(data))
+		if err != nil {
+			t.Fatalf("%d-bit: %v", bits, err)
+		}
+		if f.Samples[0][123] != s[123] || f.Sample(0, 0) != -1 {
+			t.Fatalf("%d-bit samples differ", bits)
+		}
+	}
+}
+
+func TestReaderRejects(t *testing.T) {
+	s := [][]int32{sine(2000, 44100, 440, 0.5)}
+	cases := []struct {
+		name string
+		edit func(map[string]any)
+		want string
+	}{
+		{"frames mismatch", func(m map[string]any) { a := m["audio"].(Audio); a.Frames++; m["audio"] = a }, "frames"},
+		{"md5 mismatch", func(m map[string]any) {
+			a := m["audio"].(Audio)
+			a.MD5 = strings.Repeat("ab", 16)
+			m["audio"] = a
+		}, "md5"},
+		{"rate mismatch", func(m map[string]any) { a := m["audio"].(Audio); a.SampleRate = 48000; m["audio"] = a }, "sampleRate"},
+		{"major version", func(m map[string]any) { m["version"] = "1.0.0" }, "major version 1"},
+		{"bad format", func(m map[string]any) { m["format"] = "XI" }, "format"},
+		{"region past end", func(m map[string]any) {
+			m["regions"] = []any{map[string]any{"id": "a", "start": 0, "end": 2001}}
+		}, "audio.frames"},
+		{"loop outside region", func(m map[string]any) {
+			m["regions"] = []any{map[string]any{"id": "a", "start": 0, "end": 1000, "loop": map[string]any{"start": 10, "end": 1001}}}
+		}, "loop"},
+		{"overlapping keys", func(m map[string]any) {
+			m["instruments"] = []any{map[string]any{"id": "i", "keymap": []any{
+				map[string]any{"keys": []int{0, 60}, "region": "a"},
+				map[string]any{"keys": []int{60, 70}, "region": "a"},
+			}}}
+		}, "overlap"},
+		{"unknown region", func(m map[string]any) {
+			m["instruments"] = []any{map[string]any{"id": "i", "keymap": []any{map[string]any{"keys": []int{0, 1}, "region": "zz"}}}}
+		}, "unknown region"},
+		{"time value with two units", func(m map[string]any) {
+			m["instruments"] = []any{map[string]any{"id": "i", "keymap": []any{}, "voice": map[string]any{
+				"fadeout": map[string]any{"seconds": 1, "beats": []int{1, 4}}}}}
+		}, "exactly one key"},
+		{"points not starting at zero", func(m map[string]any) {
+			m["instruments"] = []any{map[string]any{"id": "i", "keymap": []any{}, "modulators": []any{map[string]any{
+				"id": "e", "type": "points", "target": "volume", "amount": 1,
+				"points": []any{map[string]any{"time": map[string]any{"seconds": 0.1}, "value": 1}}}}}}
+		}, "must be zero"},
+		{"one-shot with sustain loop", func(m map[string]any) {
+			m["regions"] = []any{map[string]any{"id": "a", "start": 0, "end": 1000, "oneShot": true,
+				"sustainLoop": map[string]any{"start": 0, "end": 10}}}
+		}, "one-shot"},
+	}
+	for _, c := range cases {
+		data := build(t, s, testDoc, c.edit)
+		_, err := Read(bytes.NewReader(data))
+		if err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: got %v, want error containing %q", c.name, err, c.want)
+		}
+	}
+}
+
+func TestExactlyOneOSIFBlock(t *testing.T) {
+	data := build(t, [][]int32{sine(100, 44100, 440, 0.5)}, testDoc, nil)
+	// Add a second OSIF block after STREAMINFO by hand.
+	blocks, audio, err := splitFLAC(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var buf bytes.Buffer
+	buf.WriteString("fLaC")
+	all := append([]rawBlock{blocks[0], blocks[1]}, blocks[1:]...)
+	for i, b := range all {
+		hdr := b.typ
+		if i == len(all)-1 {
+			hdr |= 0x80
+		}
+		n := len(b.data)
+		buf.Write([]byte{hdr, byte(n >> 16), byte(n >> 8), byte(n)})
+		buf.Write(b.data)
+	}
+	buf.Write(audio)
+	if _, err := Read(&buf); err == nil || !strings.Contains(err.Error(), "exactly one") {
+		t.Fatalf("got %v", err)
+	}
+
+	flac, _ := EncodePCM([][]int32{sine(100, 44100, 440, 0.5)}, 44100, 16)
+	if _, err := Read(bytes.NewReader(flac)); err == nil || !strings.Contains(err.Error(), "not an OSIF file") {
+		t.Fatalf("plain FLAC: got %v", err)
+	}
+	if binary.BigEndian.Uint32([]byte("OSIF")) != AppID {
+		t.Fatal("AppID")
+	}
+}
+
+func TestRequires(t *testing.T) {
+	doc := &Document{Instruments: []Instrument{{ID: "g", Requires: []string{"org.example.granular"}}}}
+	if _, err := doc.Instrument("g", nil); !errors.Is(err, ErrSkipped) {
+		t.Fatalf("got %v", err)
+	}
+	if _, err := doc.Instrument("g", map[string]bool{"org.example.granular": true}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestRootAndTime(t *testing.T) {
+	if hz := KeyHz12TET(69, 0); hz != 440 {
+		t.Fatal(hz)
+	}
+	if hz := KeyHz12TET(57, 1200); math.Abs(hz-440) > 1e-9 {
+		t.Fatal(hz)
+	}
+	r := Region{}
+	if math.Abs(r.RootHz()-261.6255653) > 1e-6 {
+		t.Fatal(r.RootHz())
+	}
+	var tv TimeValue
+	if err := json.Unmarshal([]byte(`{"beats":[1,4]}`), &tv); err != nil {
+		t.Fatal(err)
+	}
+	if s := tv.Sec(120); s != 0.125 {
+		t.Fatal(s)
+	}
+	for _, bad := range []string{`{"ms":3}`, `{"beats":[1,0]}`, `{"beats":[1.5,4]}`, `{}`} {
+		if err := json.Unmarshal([]byte(bad), &tv); err == nil {
+			t.Errorf("%s: want error", bad)
+		}
+	}
+}
