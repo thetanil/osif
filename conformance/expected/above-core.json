@@ -1,0 +1,78 @@
+{
+  "case": "above-core",
+  "ignored": [
+    {"path":"/instruments/15/filter","reason":"filter is above the core"},
+    {"path":"/instruments/15/modulators/1","reason":"ahd modulator on cutoff is above the core"},
+    {"path":"/instruments/15/modulators/2","reason":"tracking modulator on pan is above the core"},
+    {"path":"/instruments/15/modulators/3","reason":"random modulator on volume is above the core"},
+    {"path":"/instruments/15/modulators/4","reason":"lfo modulator on volume is above the core"},
+    {
+      "path": "/instruments/15/modulators/5",
+      "reason": "tracking modulator on mod.amount is above the core"
+    }
+  ],
+  "trace": {
+    "instrument": "above-core",
+    "tempo": 125,
+    "controlRate": 100,
+    "voices": [
+      {
+        "noteIndex": 1,
+        "key": 60,
+        "velocity": 0.6,
+        "start": 0,
+        "noteOff": 0.3,
+        "region": "looped",
+        "frames": [0,8000],
+        "loop": [4000,8000],
+        "keyHz": 261.6255653005986,
+        "rootHz": 250,
+        "ratio": 1.0465022612023944,
+        "modulators": ["amp"],
+        "points": [
+          {"t":0,"mods":[0],"volume":0,"pan":0,"pitch":0},
+          {"t":0.01,"mods":[1],"volume":0.6,"pan":0,"pitch":0},
+          {"t":0.02,"mods":[0.95],"volume":0.57,"pan":0,"pitch":0},
+          {"t":0.03,"mods":[0.9],"volume":0.54,"pan":0,"pitch":0},
+          {"t":0.04,"mods":[0.85],"volume":0.51,"pan":0,"pitch":0},
+          {"t":0.05,"mods":[0.8],"volume":0.48,"pan":0,"pitch":0},
+          {"t":0.06,"mods":[0.75],"volume":0.44999999999999996,"pan":0,"pitch":0},
+          {"t":0.07,"mods":[0.7],"volume":0.42,"pan":0,"pitch":0},
+          {"t":0.08,"mods":[0.6499999999999999],"volume":0.38999999999999996,"pan":0,"pitch":0},
+          {"t":0.09,"mods":[0.6000000000000001],"volume":0.36000000000000004,"pan":0,"pitch":0},
+          {"t":0.1,"mods":[0.55],"volume":0.33,"pan":0,"pitch":0},
+          {"t":0.11,"mods":[0.5],"volume":0.3,"pan":0,"pitch":0},
+          {"t":0.12,"mods":[0.5],"volume":0.3,"pan":0,"pitch":0},
+          {"t":0.13,"mods":[0.5],"volume":0.3,"pan":0,"pitch":0},
+          {"t":0.14,"mods":[0.5],"volume":0.3,"pan":0,"pitch":0},
+          {"t":0.15,"mods":[0.5],"volume":0.3,"pan":0,"pitch":0},
+          {"t":0.16,"mods":[0.5],"volume":0.3,"pan":0,"pitch":0},
+          {"t":0.17,"mods":[0.5],"volume":0.3,"pan":0,"pitch":0},
+          {"t":0.18,"mods":[0.5],"volume":0.3,"pan":0,"pitch":0},
+          {"t":0.19,"mods":[0.5],"volume":0.3,"pan":0,"pitch":0},
+          {"t":0.2,"mods":[0.5],"volume":0.3,"pan":0,"pitch":0},
+          {"t":0.21,"mods":[0.5],"volume":0.3,"pan":0,"pitch":0},
+          {"t":0.22,"mods":[0.5],"volume":0.3,"pan":0,"pitch":0},
+          {"t":0.23,"mods":[0.5],"volume":0.3,"pan":0,"pitch":0},
+          {"t":0.24,"mods":[0.5],"volume":0.3,"pan":0,"pitch":0},
+          {"t":0.25,"mods":[0.5],"volume":0.3,"pan":0,"pitch":0},
+          {"t":0.26,"mods":[0.5],"volume":0.3,"pan":0,"pitch":0},
+          {"t":0.27,"mods":[0.5],"volume":0.3,"pan":0,"pitch":0},
+          {"t":0.28,"mods":[0.5],"volume":0.3,"pan":0,"pitch":0},
+          {"t":0.29,"mods":[0.5],"volume":0.3,"pan":0,"pitch":0},
+          {"t":0.3,"mods":[0.5],"volume":0.3,"pan":0,"pitch":0},
+          {"t":0.31,"mods":[0.44999999999999996],"volume":0.26999999999999996,"pan":0,"pitch":0},
+          {"t":0.32,"mods":[0.3999999999999999],"volume":0.23999999999999994,"pan":0,"pitch":0},
+          {"t":0.33,"mods":[0.34999999999999987],"volume":0.2099999999999999,"pan":0,"pitch":0},
+          {"t":0.34,"mods":[0.2999999999999998],"volume":0.17999999999999988,"pan":0,"pitch":0},
+          {"t":0.35,"mods":[0.25000000000000006],"volume":0.15000000000000002,"pan":0,"pitch":0},
+          {"t":0.36,"mods":[0.2],"volume":0.12,"pan":0,"pitch":0},
+          {"t":0.37,"mods":[0.14999999999999997],"volume":0.08999999999999998,"pan":0,"pitch":0},
+          {"t":0.38,"mods":[0.09999999999999992],"volume":0.05999999999999995,"pan":0,"pitch":0},
+          {"t":0.39,"mods":[0.04999999999999988],"volume":0.029999999999999926,"pan":0,"pitch":0},
+          {"t":0.4,"mods":[0],"volume":0,"pan":0,"pitch":0}
+        ]
+      }
+    ]
+  }
+}
