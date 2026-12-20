@@ -37,3 +37,6 @@ go.work.sum
 *.wav
 /osif-render
 /osif-pack
+
+# Python bytecode
+__pycache__/
