@@ -1,0 +1,843 @@
+# Open Sound Instrument Format (OSIF): draft specification 0.1
+
+Dec 20, 2026 · @Bob
+
+## 1. Status and scope
+
+This is draft 0.1 of an open interchange format for sample-based instruments. A file is an ordinary FLAC audio file that also carries one JSON document, and that document describes one or more instruments that play regions of the audio.
+
+The format is named Open Sound Instrument Format, abbreviated OSIF. This draft also calls it “the format”.
+
+**Goals**
+
+- One file per library, playable as audio in any FLAC player.
+- Deterministic export to XI (FastTracker 2), ITI (Impulse Tracker) and XRNI (Renoise).
+- Best-effort export to Dirtywave M8. The M8 mapping is informative, and no exporter is specified.
+- Small files: lossless audio stored once and shared between instruments.
+- A specification complete enough to implement from this text alone.
+
+**Non-goals**
+
+- Signal processing. Filter responses, interpolation and resampling are implementation-defined.
+- Synth engines, effect chains, plugins, phrases and tables.
+- Velocity layers and overlapping key ranges.
+- Import from other formats, and round-trip guarantees.
+- Lossy audio.
+
+The words MUST, SHOULD and MAY are used as defined in RFC 2119.
+
+This specification is licensed under the Apache License, Version 2.0.
+
+Changes to this specification are proposed by pull request and may be accepted by the maintainers.
+
+**Feature levels**
+
+Every feature is either core or at a feature level above the core. The core is the subset that XI can represent, and the first reference renderer implements the core only. Every other feature is at a feature level: it is specified here, and the reference renderer adds it later. Version 0.1 has a single feature level. A way for a file to declare the feature level it needs is planned for the next version.
+
+| Core | Feature level |
+| --- | --- |
+| Container, forward and reversed regions, forward and ping-pong loops | Sustain loops on regions |
+| Keymap, region gain, one-shot and unpitched regions | Tuning map |
+| Point envelopes on volume and pan | Filter, and cutoff and resonance modulation |
+| One LFO on pitch | Other pitch modulation |
+| Fadeout, and a voice limit of 1 | Voice limits other than 1 |
+| Annotations | `tracking` and `random` modulators, and complex modulators |
+
+## 2. Terminology
+
+| Term | Meaning |
+| --- | --- |
+| File | A FLAC stream containing the audio and one JSON document. |
+| Document | The JSON object stored in the file. It never means this specification. |
+| Frame | One sample instant across all channels of the decoded audio. Frame 0 is the first. |
+| Region | A contiguous range of frames, with its own loops and root pitch. Regions belong to the file and are shared by instruments. |
+| Instrument | A keymap plus playback settings, a filter and modulators. |
+| Key | A MIDI key number from 0 to 127. |
+| Key range | An inclusive range of keys assigned to one region. |
+| Keymap | An instrument’s list of key ranges. Each key maps to at most one region. |
+| Voice | One sounding note of one instrument. |
+| Note-on, note-off | The events that start a voice and begin its release. |
+| Held | The state of a voice between its note-on and its note-off. |
+| Release | The state of a voice after its note-off. |
+| Cut | To end a voice immediately. |
+| Modulator | A source of a time-varying control value for one voice. |
+| Target | The parameter a modulator drives. The word is not used alone for an export format. |
+| Envelope | A modulator of type `points`, `ahd` or `adsr`. An envelope has finished when it has passed its last point or completed its final stage. |
+| Point envelope | A modulator of type `points`, or the envelope of the same shape in a target format. |
+| Complex modulator | A modulator together with the modulators that modulate its amount or rate. |
+| Time value | A duration tagged with its unit, in seconds or beats. |
+| Beat | One quarter note at the host tempo. |
+| Player | Software that reads a file and produces sound from it. |
+| Host | The environment a player runs in. It supplies notes, tempo, transport time and the playback context. |
+| Reader, writer, exporter | The conformance classes of section 11. |
+| Reference renderer | The project’s offline player, described in section 11. |
+| Export | Conversion of one instrument to another format. |
+| Target format | The format an export writes: XI, ITI, XRNI or M8. |
+| Profile | The set of limits a target format imposes. |
+| Exact, lowered, dropped | The three possible outcomes for a feature during export (section 10). |
+| Best effort | The entry used for M8, whose mapping is informative. No result is defined. |
+| Baking | Evaluating modulators and writing the result as a point envelope. |
+| Core, feature level | The two groups of features (section 1). |
+| Annotation | Descriptive data that never affects playback (section 4). |
+| Extension | Data under an `extensions` object, defined outside this specification (section 4). |
+| ADSR | Attack, decay, sustain, release. |
+| AHD | Attack, hold, decay. |
+| BPM | Beats per minute. |
+| FLAC | Free Lossless Audio Codec. |
+| ITI | The instrument file of Impulse Tracker. |
+| JSON | JavaScript Object Notation. |
+| LFO | Low-frequency oscillator. |
+| LUFS | Loudness units relative to full scale. |
+| M8 | The Dirtywave M8 tracker. |
+| MIDI | Musical Instrument Digital Interface. |
+| PCM | Pulse-code modulation, uncompressed digital audio. |
+| XI | Extended Instrument, the instrument file of FastTracker 2. |
+| XRNI | The instrument file of Renoise. |
+
+## 3. Container
+
+A file is a native FLAC stream with the document stored in one application metadata block. No ZIP or other wrapper is used.
+
+**Audio**
+
+- The stream MUST be native FLAC, not Ogg FLAC.
+- Audio MUST be integer PCM at 8, 16 or 24 bits per sample, with 1 or 2 channels.
+- Any sample rate FLAC supports is allowed.
+- The STREAMINFO block MUST contain the total sample count, which FLAC counts per channel and which therefore equals the number of frames, and a non-zero MD5 signature of the decoded audio.
+
+**Document block**
+
+- The file MUST contain exactly one APPLICATION metadata block carrying the format’s application ID, OSIF.
+- The block data after the 4-byte ID is the document, encoded as UTF-8 JSON without a byte order mark.
+- The document MUST NOT exceed 16,777,211 bytes, the capacity of one FLAC metadata block less the ID.
+- Readers MUST ignore all other metadata blocks. Writers MAY include tags, pictures and seek tables.
+
+**Application ID**
+
+- The application ID is the four ASCII bytes `OSIF`, which is 0x4F534946.
+- FLAC application IDs are registered with IANA, first come first served, under RFC 9639.
+- `OSIF` was not in the [IANA registry](https://www.iana.org/assignments/flac/flac.xhtml) on 20 December 2026. It is not yet registered to this project.
+
+**File name**
+
+- Files SHOULD use the double extension `.osif.flac`, for example `dusty-kit.osif.flac`.
+- The final `.flac` lets every audio tool open the file, and `.osif` tells people and software what it also contains.
+- A reader MUST identify a file by its `OSIF` application block, never by its name. A file named only `.flac` is valid.
+- The media type is that of FLAC, `audio/flac`. The format defines no media type of its own.
+
+**Integrity**
+
+All positions in the document are frame offsets into the decoded audio, so they are independent of encoder version and settings. Editing or resampling the audio invalidates them. To detect this, the document records the expected audio properties:
+
+```json
+"audio": {
+  "sampleRate": 44100,
+  "channels": 1,
+  "bitsPerSample": 16,
+  "frames": 529200,
+  "md5": "9e107d9d372bb6826bd81d3542a419d6"
+}
+```
+
+- A reader MUST compare `sampleRate`, `channels`, `bitsPerSample` and `frames` with STREAMINFO, and `md5` with the STREAMINFO signature.
+- On any mismatch the reader MUST treat the document as invalid and MUST NOT use its frame positions.
+- The identity of the audio is its decoded PCM. The bytes of the FLAC file are not stable across encoders and MUST NOT be used as an identity.
+
+## 4. Document model
+
+The document is one JSON object holding the audio description, the regions and the instruments.
+
+```json
+{
+  "format": "OSIF",
+  "version": "0.1.0",
+  "audio": { },
+  "regions": [ ],
+  "instruments": [ ],
+  "annotations": { },
+  "meta": { "author": "", "license": "", "tags": [ ] },
+  "extensions": { }
+}
+```
+
+**Versioning**
+
+- `version` is a semantic version of this specification. A JSON Schema is published for every version.
+- A reader MUST reject a document whose major version it does not implement.
+- Within a major version, a reader MUST ignore fields it does not know, and SHOULD preserve them when it rewrites the file.
+
+**Units**
+
+Every field that measures time or position states its unit. There is no global time base, and tracker ticks are never stored.
+
+| Measured quantity | Form | Example |
+| --- | --- | --- |
+| Position in the audio | Non-negative integer, in frames | `"start": 4410` |
+| Duration in real time | Object with key `seconds` | `{"seconds": 0.012}` |
+| Duration that follows tempo | Object with key `beats`, a fraction as numerator and denominator | `{"beats": [1, 4]}` |
+| Rate in real time | Object with key `hz` | `{"hz": 5.5}` |
+| Rate that follows tempo | Object with key `beats`, the length of one cycle | `{"beats": [1, 3]}` |
+
+- A time value or rate value MUST contain exactly one of its allowed keys.
+- In `beats`, both numbers MUST be integers, and the denominator MUST be positive. One beat is one quarter note.
+- No other spellings, such as milliseconds, are allowed.
+
+**Numbers and ranges**
+
+- Numbers are finite JSON numbers, read as IEEE 754 doubles. Fields defined as integers MUST have no fractional part.
+- Gain is linear, and 1 is unity. Instrument volume runs from 0 to 1, and region gain may exceed 1.
+- Pan runs from -1 (left) to +1 (right).
+- Pitch offsets are in cents.
+
+**Identifiers and names**
+
+- An `id` is 1 to 64 characters from `A-Z a-z 0-9 _ -`, unique among objects of its kind in the document.
+- `name` is free UTF-8 text.
+- `shortName` is optional printable ASCII of at most 12 characters. Exporters use it for targets with short name fields, and otherwise truncate `name`.
+
+**Extensions**
+
+- The document, regions, instruments and modulators MAY each carry an `extensions` object.
+- Its keys are reverse-domain names, such as `org.example.granular`. Readers MUST ignore keys they do not know.
+- An instrument MAY list extension keys in `requires`. A reader that does not implement every listed key MUST skip that instrument.
+- This is the route for sound sources other than samples. Version 0.1 defines sample playback only.
+
+**Annotations**
+
+Annotations hold descriptive data about the audio, such as measurements and labels produced by analysis tools. The format defines where they are stored, and not what they contain.
+
+```json
+"annotations": {
+  "osif.loudness": { "lufs": -16.4, "peak": 0.89 },
+  "org.example.labels": {
+    "version": "3",
+    "generator": "labeler 0.4.1",
+    "drum_class": { "value": "kick", "confidence": 0.91 },
+    "beats": [0, 11025, 22050]
+  }
+}
+```
+
+- The document, each region and each instrument MAY carry an `annotations` object.
+- Each key names a scheme, as a reverse-domain name. Each value MUST be a JSON object, whose content is defined by the scheme.
+- Keys that begin with `osif.` are reserved for this specification. Version 0.1 defines one, `osif.loudness` (section 5).
+- Annotations MUST NOT affect playback. A reader MUST ignore keys it does not know, and SHOULD preserve them when it rewrites the file.
+- Annotations describe and never override. A detected pitch or tempo in an annotation has no effect on fields such as `root` or `referenceTempo`.
+- A scheme’s object SHOULD contain `version`, the version of the scheme, and `generator`, the tool or model and its version that produced the values.
+- A position in time inside an annotation SHOULD be a frame offset. In a region’s annotation it is counted from the region’s `start`, and in a document annotation from frame 0.
+- Annotations are dropped on every export.
+
+Annotations differ from extensions in one respect: an extension may change how an instrument sounds, and an annotation may not. Removing every annotation from a file leaves its playback unchanged.
+
+## 5. Regions
+
+A region is a range of frames in the file’s audio, with optional loops and a root pitch. Regions are defined once per file, and any instrument can use them.
+
+```json
+{
+  "id": "kick",
+  "name": "Kick 01",
+  "start": 0,
+  "end": 22050,
+  "pitched": true,
+  "root": { "key": 60, "cents": 0 },
+  "loop": { "start": 8000, "end": 22050, "mode": "forward" },
+  "sustainLoop": { "start": 4000, "end": 8000, "mode": "pingpong" }
+}
+```
+
+| Field | Required | Definition |
+| --- | --- | --- |
+| `id` | Yes | Identifier, unique among regions. |
+| `name` | No | Display name. |
+| `start` | Yes | First frame of the region, inclusive. |
+| `end` | Yes | Last frame of the region, exclusive. MUST be greater than `start` and at most `audio.frames`. |
+| `gain` | No | Linear gain, 0 or greater. Default 1. It multiplies the instrument’s volume for every voice on this region. |
+| `pitched` | No | Default `true`. When `false`, the region plays at its recorded pitch on every key. |
+| `oneShot` | No | Default `false`. When `true`, the region ignores note-off and plays to its end. |
+| `reverse` | No | Default `false`. When `true`, the region plays backwards. |
+| `root` | No | The pitch the audio sounds at when played unchanged. Default is key 60 with 0 cents. |
+| `loop` | No | Loop that stays active for the whole life of the voice. |
+| `sustainLoop` | No | Loop that is active only until note-off. |
+| `annotations` | No | Descriptive data about the region (section 4), including the loudness annotation defined below. |
+
+**Rules**
+
+- Regions MAY overlap, and MAY leave gaps between them.
+- A region has the channel count of the file.
+- Loop positions are frame offsets relative to the region’s `start`. `start` is inclusive, `end` is exclusive, and `0 <= start < end <= region length` MUST hold.
+- `mode` is `forward` or `pingpong`. The default is `forward`.
+- A loop therefore always lies inside its region, so a region can be cut out as a standalone sample without changing its loops.
+
+Loops are stored ready to play. The audio between a loop’s `start` and `end` MUST repeat without an audible seam as stored, either because it loops cleanly or because a crossfade was rendered into the audio before the file was written. The format has no crossfade setting. Any smoothing a player adds at loop boundaries is its own implementation detail.
+
+**Root pitch**
+
+`root` takes one of two forms:
+
+- `{"hz": 261.6256}` gives the frequency directly.
+- `{"key": 60, "cents": 0}` gives a MIDI key and an offset. It is always resolved in 12-tone equal temperament with key 69 at 440 Hz, whatever tuning the instrument uses.
+
+**Playback with both loops**
+
+While the key is held, playback cycles in `sustainLoop`. At note-off, playback leaves the sustain loop at its current position and continues forward, into `loop` if one is defined, or to the end of the region.
+
+**One-shot regions**
+
+A one-shot region suits drum hits, where a short trigger note must still play the whole sound.
+
+- A voice playing a one-shot region ignores note-off. It is never put into release, and `fadeout` does not start.
+- Modulators still apply, and run as for a key that is never released. An `adsr` holds at its sustain level, while an `ahd` or a point envelope runs to its end.
+- An envelope can therefore shorten a one-shot: the voice ends early when an envelope on volume finishes at zero.
+- The voice limit (section 7) still cuts one-shot voices.
+- A one-shot region MUST NOT define `sustainLoop`, and SHOULD NOT define `loop`.
+
+**Reversed regions**
+
+A reversed region lets a sound play backwards without storing it twice. Because regions may overlap, a forward and a reversed region can cover the same frames.
+
+- Every region is either forward, which is the default, or reversed, which is set with `reverse`.
+- A reversed region behaves as if its frames were stored in the opposite order. Playback starts at the region’s last frame and ends at its first.
+- Loop positions in a reversed region are counted from the first frame played, which is the region’s last stored frame.
+- On export, the exporter writes a forward region’s audio as stored and a reversed region’s audio in reversed order. Every target format therefore plays both, without a reverse setting of its own.
+
+**Loudness annotation**
+
+Audio is stored as authored and is never normalised by the format. A region MAY record how loud its stored audio is, under the reserved annotation key `osif.loudness`, so that a player can match loudness if its user asks.
+
+```json
+"annotations": {
+  "osif.loudness": { "lufs": -16.4, "peak": 0.89 }
+}
+```
+
+- `lufs` is the integrated loudness of the region in LUFS, measured as defined in Recommendation ITU-R BS.1770-5.
+- For a region shorter than 400 ms, which is too short for that measurement’s gating, `lufs` is the K-weighted mean-square level of the whole region taken as one ungated block.
+- `peak` is the largest absolute sample value in the region, as a fraction of full scale from 0 to 1.
+- Both values describe the stored audio, before `gain` and before the instrument’s volume.
+- Both can be recomputed from the audio at any time, so a writer MAY regenerate them.
+- As with every annotation, the values never change playback on their own.
+
+## 6. Instruments
+
+An instrument maps keys to regions and defines how each voice is tuned, shaped and filtered. A file MAY contain any number of instruments, and they MAY share regions.
+
+```json
+{
+  "id": "kit",
+  "name": "Dusty Kit",
+  "shortName": "DUSTYKIT",
+  "volume": 1.0,
+  "pan": 0.0,
+  "keymap": [
+    { "keys": [36, 36], "region": "kick" },
+    { "keys": [38, 40], "region": "snare" }
+  ],
+  "tuning": { },
+  "voice": { },
+  "filter": { },
+  "modulators": [ ],
+  "referenceTempo": { "bpm": 125 }
+}
+```
+
+| Field | Required | Definition |
+| --- | --- | --- |
+| `id`, `name`, `shortName` | `id` only | As in section 4. |
+| `volume` | No | Base gain, 0 to 1. Default 1. |
+| `pan` | No | Base pan, -1 to +1. Default 0. |
+| `keymap` | Yes | Key assignments, defined below. |
+| `tuning` | No | Key frequencies, defined below. |
+| `voice` | No | Voice behaviour (section 7). |
+| `filter` | No | Filter (section 8). |
+| `modulators` | No | Modulators (section 9). |
+| `seed` | No | Seed for random values (section 9.7). An integer from 0 to 4294967295. Default 0. |
+| `referenceTempo` | No | Default tempo for export and for hosts that supply none. |
+| `annotations` | No | Descriptive data about the instrument (section 4). |
+
+**Keymap**
+
+- Each entry assigns an inclusive range of MIDI keys, `[low, high]` with `0 <= low <= high <= 127`, to one region.
+- Ranges MUST NOT overlap, so a key plays at most one region. There are no velocity layers.
+- Keys with no entry are silent.
+- An instrument can therefore use at most 128 distinct regions.
+
+**Tuning**
+
+Tuning is optional. Without it, keys follow 12-tone equal temperament with key 69 at 440 Hz.
+
+```json
+"tuning": {
+  "referenceHz": 432,
+  "frequencies": [
+    { "key": 60, "hz": 256.0 },
+    { "key": 61, "hz": 273.07 }
+  ]
+}
+```
+
+- `referenceHz` is the frequency of key 69 for keys not listed in `frequencies`. Default 440.
+- `frequencies` assigns a frequency to individual keys. It MAY hold up to 128 entries, and each key MUST appear at most once.
+- A full map of 128 entries expresses any scale, including just intonation and scales that do not repeat at the octave.
+
+Tuning is advisory. The file carries the map, and each player decides whether to apply it. A player that does not support tuning ignores the `tuning` object and plays in 12-tone equal temperament with key 69 at 440 Hz. `tuning` is dropped on every export.
+
+The frequency of a key that is not in the map is:
+
+```latex
+f(k) = \mathrm{referenceHz} \cdot 2^{(k - 69)/12}
+```
+
+For a pitched region, the playback ratio of a voice on key k is the key frequency over the region’s root frequency, adjusted by the pitch modulation p in cents:
+
+```latex
+\mathrm{ratio} = \frac{f(k)}{f_{\mathrm{root}}} \cdot 2^{p/1200}
+```
+
+For an unpitched region, the first factor is 1. How an implementation resamples to achieve the ratio is not specified.
+
+## 7. Voice behaviour
+
+The `voice` object sets what happens to sounding voices when notes end or new notes arrive.
+
+```json
+"voice": {
+  "maxVoices": 1,
+  "fadeout": { "seconds": 0.5 }
+}
+```
+
+| Field | Default | Definition |
+| --- | --- | --- |
+| `maxVoices` | 1 | Integer, 0 or greater. The largest number of simultaneous voices of this instrument in one playback context. 0 means no limit. |
+| `fadeout` | None | Time value. A linear gain ramp from 1 to 0 that starts at note-off and multiplies the voice’s volume. |
+
+**Note lifecycle**
+
+- A note-on carries a key from 0 to 127 and a velocity from 0 to 1, and starts one voice.
+- A note-off puts the voice into release: sustain loops and envelope sustains end, and `fadeout` starts if defined. One-shot regions ignore note-off (section 5).
+- A voice ends when playback reaches the end of its region with no active loop, when its fadeout completes, when a volume envelope finishes at zero, or when it is cut.
+- If an instrument has no `fadeout` and no volume modulator with a release stage, a voice on a region that is not one-shot ends at note-off.
+
+**Voice limit**
+
+- The playback context is defined by the host, for example a track or a MIDI channel.
+- A value of 0 means new notes never cut earlier ones.
+- At any other value, a note-on that would exceed `maxVoices` cuts the oldest voice in that context.
+- A value of 1 therefore means every new note cuts the previous one. This is the classic tracker behaviour, and a drum hit that should cut itself uses it.
+- The format defines no other rule for which voice is cut, and no note priority.
+- The format defines no choke groups, in which one sound cuts another, within an instrument or between instruments. That belongs to the sequencer.
+
+**Export**
+
+| `maxVoices` | XI | ITI | XRNI | M8 |
+| --- | --- | --- | --- | --- |
+| 1 | Exact | Exact | Exact | Best effort |
+| 0 | Dropped | Exact | Exact | Best effort |
+| 2 or more | Dropped | Lowered to no limit | Lowered to no limit | Best effort |
+
+XI stores no voice setting and FastTracker 2 always cuts, so a dropped value behaves as 1.
+
+ITI and XRNI store the value as a new-note action: 1 is written as cut, and 0 as continue. A value of 2 or more has no equivalent in either format and is lowered to continue.
+
+## 8. Filter
+
+An instrument has at most one filter, applied per voice. The format stores its parameters and leaves the filter’s exact response to the implementation.
+
+```json
+"filter": {
+  "mode": "lowpass",
+  "cutoff": { "hz": 1800 },
+  "resonance": 0.35,
+  "slope": 24
+}
+```
+
+| Field | Default | Definition |
+| --- | --- | --- |
+| `mode` | `off` | One of `off`, `lowpass`, `highpass`, `bandpass`, `notch`. |
+| `cutoff` | Required unless `off` | Corner or centre frequency, as `{"hz": n}`. |
+| `resonance` | 0 | From 0 (none) to 1 (the strongest the implementation offers without self-oscillation). |
+| `slope` | 12 | Roll-off in dB per octave. MUST be 12 or 24. |
+
+**Export**
+
+| Filter | XI | ITI | XRNI | M8 |
+| --- | --- | --- | --- | --- |
+| Low-pass, 12 dB | Dropped | Exact | Exact | Best effort |
+| Low-pass, 24 dB | Dropped | Lowered to 12 dB | Exact | Best effort |
+| High-pass, band-pass, notch | Dropped | Dropped | Exact | Best effort |
+
+When a filter is dropped, every modulator that targets its cutoff or resonance is dropped with it (section 10).
+
+## 9. Modulation
+
+An instrument’s `modulators` array lists control sources, each driving exactly one target. Six modulator types and seven targets are defined, and the set is closed in version 0.1.
+
+```json
+"modulators": [
+  { "id": "amp", "type": "adsr", "target": "volume", "amount": 1.0,
+    "attack": {"seconds": 0.012}, "decay": {"seconds": 0.2},
+    "sustain": 0.7, "release": {"seconds": 0.4} },
+  { "id": "vib", "type": "lfo", "target": "pitch", "amount": 30,
+    "shape": "sine", "rate": {"beats": [1, 4]}, "trigger": "retrigger",
+    "fadeIn": {"seconds": 0.5} },
+  { "id": "vibDepth", "type": "tracking", "target": "mod.amount", "of": "vib",
+    "amount": 1.0, "source": "velocity", "in": [0, 1], "out": [0.2, 1.0] }
+]
+```
+
+### 9.1 Common fields
+
+| Field | Required | Definition |
+| --- | --- | --- |
+| `id` | Yes | Identifier, unique among the instrument’s modulators. |
+| `type` | Yes | One of `points`, `ahd`, `adsr`, `lfo`, `tracking`, `random`. |
+| `target` | Yes | One of the targets in 9.2. |
+| `amount` | Yes | Depth, in the unit of the target. |
+| `of` | For `mod.*` targets | The `id` of the modulator being modulated. |
+
+**Complex modulators**
+
+- A modulator with a `mod.amount` or `mod.rate` target MUST name, in `of`, a modulator of the same instrument.
+- A modulator together with the modulators that name it in `of` is a complex modulator.
+- The modulator named in `of` MUST NOT itself have a `mod.*` target. A complex modulator therefore has a depth of one and cannot contain a cycle.
+- The document sets no limit on the number of modulators. Export profiles do.
+- Velocity has no effect on a voice unless a `tracking` modulator uses it.
+
+### 9.2 Targets
+
+Each modulator produces a value v. Its range depends on the target: unipolar is 0 to 1, bipolar is -1 to +1. In the formulas, a is the modulator’s `amount`, and the sum or product runs over all modulators with that target.
+
+| Target | Unit of `amount` | Range of v | Result |
+| --- | --- | --- | --- |
+| `volume` | Depth, 0 to 1 | Unipolar | `instrument.volume` × `region.gain` × product of (1 - a + a·v) |
+| `pan` | Pan units | Bipolar | `instrument.pan` + sum of a·v, clamped to -1..+1 |
+| `pitch` | Cents | Bipolar | Sum of a·v, used as p in section 6 |
+| `cutoff` | Cents | Unipolar | `filter.cutoff` × 2^(sum of a·v / 1200) |
+| `resonance` | Resonance units | Unipolar | `filter.resonance` + sum of a·v, clamped to 0..1 |
+| `mod.amount` | Depth, 0 to 1 | Unipolar | `amount` of the modulator named in `of` × product of (1 - a + a·v) |
+| `mod.rate` | Multiplier, above 0 | Unipolar | Rate factor r = product of (1 + (a - 1)·v) |
+
+- For `volume` and `mod.amount`, an amount of 1 lets the modulator take the result to zero, and an amount of 0.3 varies it between 70% and 100%.
+- A rate factor r multiplies every rate of the modulator named in `of` and divides every duration.
+- `mod.rate` MUST NOT be applied to a `tracking` or `random` modulator, which have no time parameters.
+- Envelopes output 0 to 1 on unipolar targets. On bipolar targets, the values of a point envelope MAY span -1 to +1, while `ahd` and `adsr` stay within 0 to 1.
+
+For `mod.rate`, the amount is the rate multiplier reached when v is 1. An amount of 2 doubles the rate of the modulator named in `of` at full modulation, an amount of 0.5 halves it, and v at 0 leaves it unchanged.
+
+### 9.3 `points`
+
+A point envelope stores its shape directly as data. It is also the form that other modulators are baked to for XI and ITI.
+
+```json
+{ "id": "env", "type": "points", "target": "volume", "amount": 1.0,
+  "points": [
+    { "time": {"seconds": 0},    "value": 0 },
+    { "time": {"seconds": 0.01}, "value": 1 },
+    { "time": {"seconds": 0.4},  "value": 0.5 },
+    { "time": {"seconds": 1.2},  "value": 0 }
+  ],
+  "sustain": 2 }
+```
+
+- `points` holds at least one point. The first point’s time MUST be zero, and times MUST increase strictly.
+- All points of one modulator MUST use the same time unit.
+- The value between two points is a straight line. The format has no curved segments.
+- `sustain` is optional. As an index, the envelope holds at that point until note-off. As a pair `[i, j]`, it loops between those points until note-off.
+- `loop` is optional. As a pair `[i, j]` with i < j, the envelope loops between those points indefinitely, before and after note-off.
+- After the last point, the envelope holds its final value.
+
+### 9.4 `ahd` and `adsr`
+
+| Type | Fields | Behaviour |
+| --- | --- | --- |
+| `ahd` | `attack`, `hold`, `decay` (time values) | Rises from 0 to 1 over `attack`, stays at 1 for `hold`, falls to 0 over `decay`. Note-off has no effect. |
+| `adsr` | `attack`, `decay`, `release` (time values), `sustain` (0 to 1) | Rises to 1, falls to `sustain`, holds until note-off, then falls from its current value to 0 over `release`. |
+
+Every stage is a straight line.
+
+### 9.5 `lfo`
+
+| Field | Default | Definition |
+| --- | --- | --- |
+| `shape` | Required | `sine`, `triangle`, `square`, `rampUp`, `rampDown` or `random`. |
+| `rate` | Required | Rate value: `{"hz": n}`, or `{"beats": [n, d]}` as the length of one cycle. |
+| `phase` | 0 | Starting phase, from 0 to 1. |
+| `trigger` | `retrigger` | `free`, `retrigger` or `once`. |
+| `fadeIn` | None | Time value. The output is scaled linearly from 0 to 1 over this time from note-on. |
+
+Bipolar output at phase x, from 0 up to but not including 1:
+
+| Shape | Value |
+| --- | --- |
+| `sine` | sin(2πx) |
+| `triangle` | 0 at x = 0, +1 at 0.25, 0 at 0.5, -1 at 0.75, linear between |
+| `square` | +1 for x < 0.5, otherwise -1 |
+| `rampUp` | 2x - 1 |
+| `rampDown` | 1 - 2x |
+| `random` | A new uniform value in -1..+1 at the start of each cycle, held for the cycle |
+
+- Unipolar output is (bipolar + 1) / 2.
+- `retrigger` starts the phase at `phase` on every note-on.
+- `once` does the same, runs one cycle, and then holds the value reached at the end of the cycle.
+- `free` takes its phase from the host’s transport time, so all voices share it.
+
+### 9.6 `tracking` and `random`
+
+Both produce one value at note-on that stays constant for the life of the voice.
+
+| Type | Fields | Value |
+| --- | --- | --- |
+| `tracking` | `source` (`note` or `velocity`), `in` `[low, high]`, `out` `[low, high]` | The source is mapped linearly from the `in` range to the `out` range and clamped. `note` is the key number 0 to 127, and `velocity` runs 0 to 1. |
+| `random` | `out` `[low, high]` | A uniform random value in the `out` range. |
+
+The `out` range MUST lie within the range of v for the target.
+
+### 9.7 Random numbers
+
+Random values come from the xoshiro128\*\* generator, seeded through a 32-bit mixing function. Both use only 32-bit unsigned arithmetic, so they run unchanged in browsers and on small processors.
+
+The generator is specified exactly so that the same file and the same notes give the same values in every implementation. All arithmetic wraps at 32 bits, and `>>` is a logical shift.
+
+```
+mix(z):
+  z = (z xor (z >> 16)) * 0x85EBCA6B
+  z = (z xor (z >> 13)) * 0xC2B2AE35
+  return z xor (z >> 16)
+
+init(seed, noteIndex, modulatorIndex):
+  a = mix(seed + 0x9E3779B9)
+  a = mix((a xor noteIndex) + 0x9E3779B9)
+  a = mix((a xor modulatorIndex) + 0x9E3779B9)
+  for i in 0..3:
+    a    = a + 0x9E3779B9
+    s[i] = mix(a)
+  if s[0], s[1], s[2] and s[3] are all 0: s[0] = 1
+
+step():
+  result = rotl(s[1] * 5, 7) * 9
+  t      = s[1] << 9
+  s[2] = s[2] xor s[0]
+  s[3] = s[3] xor s[1]
+  s[1] = s[1] xor s[2]
+  s[0] = s[0] xor s[3]
+  s[2] = s[2] xor t
+  s[3] = rotl(s[3], 11)
+  return result
+```
+
+`rotl(x, k)` rotates a 32-bit value left by k bits.
+
+- A 32-bit output n becomes a value u from 0 up to but not including 1 as u = (n >> 8) / 2^24.
+- A `random` modulator maps u to its `out` range as low + u · (high - low). An `lfo` with the `random` shape uses 2u - 1.
+- Every modulator of every voice has its own generator, so the order in which voices are processed cannot change the result.
+- `seed` is the instrument’s `seed`.
+- `noteIndex` counts the instrument’s note-ons from 1, starting when playback starts, and wraps at 32 bits. A `free` LFO uses 0.
+- `modulatorIndex` is the modulator’s position in the `modulators` array, counted from 0.
+- A `random` modulator takes the first output. A `random`-shape LFO takes one output per cycle, the first at the start of its first cycle.
+
+Test vectors, as the first three outputs of `step` after `init`:
+
+| seed | noteIndex | modulatorIndex | Outputs |
+| --- | --- | --- | --- |
+| 0 | 0 | 0 | 0xf4f68d2b, 0xaf7616d4, 0x23e1641e |
+| 42 | 1 | 0 | 0xb3dc99bb, 0x74be2fa5, 0xdced68a5 |
+| 4294967295 | 7 | 3 | 0xedbcc059, 0xee4d9758, 0x34ff3ec3 |
+
+The reference renderer and all conformance tests MUST use this generator. A real-time player MAY use any other source of random values. `seed` is dropped on every export.
+
+## 10. Export
+
+Export converts one instrument to one target format and never refuses: every feature ends as exact, lowered or dropped. Two conforming exporters given the same instrument, target and tempo MUST produce the same result.
+
+### 10.1 Outcomes
+
+| Outcome | Meaning |
+| --- | --- |
+| Exact | The target represents the feature natively, within its numeric resolution. |
+| Lowered | The feature is replaced by a defined approximation. |
+| Dropped | The feature is removed, and the target’s default behaviour applies. |
+
+The M8 columns in sections 7, 8 and 10 are informative. “Best effort” in them means that no result is defined.
+
+### 10.2 Order of rules
+
+An exporter MUST apply these steps in order.
+
+1. **Split.** If the instrument uses more regions than the profile allows, divide the keymap in ascending key order into groups that each fit. Each group becomes one output file.
+2. **Drop.** Remove every feature the profile marks as dropped. Drops cascade: a modulator whose target was dropped is dropped, and so is any modulator that names it in `of`.
+3. **Resolve conflicts.** Apply the profile’s conflict rules to what remains.
+4. **Bake.** Where the target format needs a point envelope, evaluate all remaining modulators of that target together, and write the combined result as a point envelope (10.5).
+5. **Convert time.** Convert seconds and beats to the target format’s unit using the export tempo.
+6. **Convert audio.** Write each used region as a separate sample, reversed where the region is reversed, and convert channels and bit depth.
+7. **Report.** Emit the export report (10.6).
+
+Steps 2 and 3 are ordered so that a dropped feature frees capacity. On ITI, a dropped high-pass filter removes its cutoff modulators, which leaves the shared envelope free for pitch.
+
+### 10.3 Export tempo
+
+- The export tempo is a parameter of the export. Its default is the instrument’s `referenceTempo`, and 125 BPM when that is absent.
+- XI and ITI envelopes count tracker ticks. One tick lasts 2.5 / BPM seconds.
+- Times that fall between ticks are rounded to the nearest tick, with halves rounded up.
+
+### 10.4 Profiles and lowering
+
+Profile limits:
+
+| Limit | XI | ITI | XRNI | M8 (informative) |
+| --- | --- | --- | --- | --- |
+| Regions per output file | 16 | 99 | 128 | 128 |
+| Keys addressed | 96 | 120 | 120 | 128 |
+| Channels | Mono | Stereo | Stereo | Stereo |
+| Bit depth | 16 | 16 | 24 | 24 |
+| Points per envelope | 12 | 25 | No limit | Not applicable |
+| Modulators | Fixed slots\* | Fixed slots\* | No limit | 4 |
+| Name length | 22 | 25 | No limit | 12 |
+
+\* XI and ITI have no free modulators. Each instrument has a fixed set of places where modulation can be stored. XI has one volume envelope, one pan envelope and one auto-vibrato. ITI has one volume envelope, one pan envelope and one envelope shared between pitch and filter cutoff. However many modulators an instrument has, everything aimed at one target must be baked into that target’s single slot, and a target with no slot is dropped.
+
+Outcome of each feature:
+
+| Feature | XI | ITI | XRNI | M8 (informative) |
+| --- | --- | --- | --- | --- |
+| More regions than the limit | Lowered: split into several files | Lowered: split into several files | Exact | Best effort |
+| Stereo audio | Lowered: mean of left and right | Exact | Exact | Exact |
+| 24-bit audio | Lowered: rounded to 16-bit, no dither | Lowered: same | Exact | Exact |
+| Forward and ping-pong loops | Exact | Exact | Exact | Best effort |
+| Region sustain loop | Dropped | Exact | Lowered | Best effort |
+| Region gain | Exact up to unity. Above unity lowered: applied to the audio data | Lowered: same | Exact | Best effort |
+| Unpitched region | Exact when the region is mapped to a single key. Otherwise lowered: pitch follows the key | Exact | Exact | Exact |
+| One-shot region | Lowered: volume envelope written with no sustain point and no fadeout | Lowered: same | Exact | Best effort |
+| Reversed region | Exact: the audio is written reversed | Exact: same | Exact: same | Best effort |
+| Tuning | Dropped | Dropped | Dropped | Best effort |
+| Voice limit | Section 7 | Section 7 | Section 7 | Best effort |
+| Filter | Section 8 | Section 8 | Section 8 | Best effort |
+| Volume modulators | Lowered: baked to one envelope | Lowered: baked to one envelope | Exact | Best effort |
+| Pan modulators | Lowered: baked to one envelope | Lowered: baked to one envelope | Exact | Best effort |
+| Pitch modulators | First `lfo` lowered to auto-vibrato, others dropped | Lowered: baked to the pitch envelope | Exact | Best effort |
+| Cutoff modulators | Dropped | Lowered: baked to the filter envelope | Exact | Best effort |
+| Resonance modulators | Dropped | Dropped | Exact | Best effort |
+| `mod.amount`, `mod.rate` | Lowered: baked | Lowered: baked | Lowered: baked | Best effort |
+| `tracking` | Dropped | Note to pan lowered to pitch-pan separation, others dropped | Exact | Best effort |
+| `random` | Dropped | Volume and pan lowered to random variation, others dropped | Exact | Best effort |
+| `free` LFO on a baked target | Dropped | Dropped | Exact | Best effort |
+| LFO motion after the bake ends | Dropped | Dropped | Exact | Best effort |
+| Sustain loop in `points` | Lowered: sustain at the first point of the pair | Exact | Exact | Best effort |
+| Times in beats | Lowered: fixed at the export tempo | Lowered: same | Exact | Best effort |
+
+**Conflict rules**
+
+- ITI stores pitch and filter cutoff in one shared envelope. When both have baked modulators after step 2, the cutoff takes the envelope and all pitch modulators are dropped.
+- Splitting is the lowering for an instrument with more regions than the profile allows, which on XI means more than 16. Output files are numbered in ascending key order.
+
+### 10.5 Baking
+
+- A baked envelope carries every modulator of its target. Every envelope, every `retrigger` or `once` LFO and every complex modulator is combined into one point envelope.
+- The exporter does not divide them between an envelope and the target format’s own LFO. The one exception is pitch on XI, which has no pitch envelope and so uses auto-vibrato.
+- Baking evaluates the combined value once per tick from note-on, for a held voice. This gives one candidate point per tick.
+- The held part of the bake ends at the first tick where every envelope of the target has finished or reached its sustain. If any envelope sustains, that tick is the baked envelope’s sustain point.
+- The bake then continues with the release: the modulators are evaluated for a note-off at that tick, until every envelope has finished.
+- An LFO’s motion up to the end of the bake is part of the baked envelope. Its motion after that cannot be represented and is dropped. Baking never creates a loop.
+- Loops come only from point envelopes. When a target has a single modulator and it is a point envelope, its `sustain` and `loop` markers are written to the target format’s envelope unchanged.
+- When a target has more than one modulator, `loop` markers are dropped, and a sustain loop is treated as a sustain at its first point.
+- The candidates are reduced to the profile’s point count with the Visvalingam-Whyatt method, defined below.
+
+**Point reduction**
+
+1. Mark the first point, the last point, and every sustain and loop point as protected.
+2. For each unprotected point, compute the area of the triangle formed with its two current neighbours. Time is measured in ticks, and value in the target format’s envelope units.
+3. Remove the unprotected point with the smallest area. If several share the smallest area, remove the earliest.
+4. Recompute the areas of the removed point’s two neighbours.
+5. Repeat steps 3 and 4 until the point count is within the profile’s limit.
+
+### 10.6 Export report
+
+Every exporter MUST produce a report listing each feature that was lowered or dropped.
+
+```json
+{
+  "target": "xi",
+  "instrument": "lead",
+  "tempo": { "bpm": 125 },
+  "files": ["lead-1.xi", "lead-2.xi"],
+  "results": [
+    { "path": "/instruments/0/filter", "outcome": "dropped" },
+    { "path": "/instruments/0/modulators/1", "outcome": "lowered", "detail": "auto-vibrato" },
+    { "path": "/instruments/0/keymap", "outcome": "lowered", "detail": "split into 2 files" }
+  ]
+}
+```
+
+`path` is a JSON Pointer into the document. Features exported exactly are not listed.
+
+## 11. Reference renderer and conformance
+
+The project includes a reference renderer written in Go that renders notes offline to a WAV file. Its audio output is informative, because signal processing is implementation-defined.
+
+**Renderer**
+
+- Input: a file, an instrument `id`, a tempo, an output sample rate, and a list of notes with key, velocity, start time and duration.
+- Pipeline: decode FLAC to PCM, build voices from the instrument, render, write WAV.
+- It has no real-time mode, no host integration and no user interface.
+
+**What is normative**
+
+Conformance is tested on values that do not depend on signal processing:
+
+- The frequency resolved for each key, in implementations that apply tuning (section 6).
+- The value of every modulator, and of every target after combination, sampled at a fixed control rate (section 9).
+- Random values, which are fixed by the generator and seed (section 9.7).
+- Region and loop boundaries, in frames (section 5).
+- Export output and export reports for XI, ITI and XRNI (section 10).
+
+The reference renderer can write these values as test vectors, and other implementations are compared against them.
+
+**Conformance classes**
+
+| Class | Requirements |
+| --- | --- |
+| Reader | Validates the container and the integrity fields, rejects unknown major versions, ignores unknown fields and extensions, honours `requires`. |
+| Writer | Produces documents that validate against the published JSON Schema and satisfy every MUST in sections 3 to 9. |
+| Exporter | Implements section 10 for at least one of XI, ITI or XRNI, and emits the export report. |
+
+## 12. Open issues
+
+These points are open. Everything except the deferred list must be settled before version 1.0.
+
+**Decisions needed**
+
+- [ ] Register the application ID `OSIF` with IANA.
+- [ ] Per-region pan: regions have `gain` but no pan. XI and ITI store pan per sample.
+- [ ] Whether `ahd`, `adsr` and LFOs on volume and pan are core, because they bake to XI point envelopes, or at a feature level.
+- [ ] Velocity default: whether velocity scales volume by default, as in XI and ITI, or only through a `tracking` modulator, as drafted.
+- [ ] Tempo fallback: the tempo a player uses for times in beats when it has no host tempo and no `referenceTempo`.
+- [ ] Invalid documents: whether a reader rejects the whole file or skips the affected instrument.
+- [ ] Size limits: maximum counts of regions, modulators and points.
+- [ ] `meta` fields: define author, licence and tags.
+
+**To write**
+
+These need no decision, only text.
+
+- [ ] Complete example: one whole document from start to finish.
+- [ ] Drum break example: a break divided into regions, one key per region, a second instrument that maps a subset of the same regions, and a reversed region.
+- [ ] Single-cycle waveform example, with the root frequency as sample rate divided by cycle length.
+- [ ] Seek table: recommend FLAC seek points at region starts.
+- [ ] Padding: recommend a FLAC padding block, so the document can be edited without rewriting the file.
+
+**Deferred to a later version**
+
+- [ ] Feature level markers: mark every field in sections 5 to 9 as core or feature level, and define how a file declares the feature level it needs.
+- [ ] Features above the core in the reference renderer.
+- [ ] Wavetable scanning and granular playback, as a separate optional specification. It needs a modulation target that moves the loop through the audio.
+- [ ] Doppler panning: pan movement combined with the pitch shift of a moving sound source.
+
+**To verify against the target formats**
+
+The XI and ITI limits and the XRNI and M8 columns in sections 7, 8 and 10 were written from memory of those formats, not checked against their documentation.
+
+- [ ] XI: 16 samples, 96 keys, 12 envelope points, 22-character name, auto-vibrato shapes, one-shot behaviour of an envelope with no sustain point, largest tick position of an envelope point, per-sample volume and pan ranges.
+- [ ] ITI: sample count, 120 keys, 25 envelope nodes, name length, stereo and bit-depth support, filter slope, random variation and pitch-pan separation ranges, envelope sustain-loop behaviour at note-off.
+- [ ] XRNI: new-note actions, one-shot support, filter modes and slopes, loop-until-release behaviour, region and key limits.
+- [ ] M8: region limit, modulator destinations for the sampler, filter types. The M8 mapping stays informative.
