@@ -1,0 +1,658 @@
+{
+  "version": "0.1.0",
+  "cases": [
+    {
+      "name": "points-sustain",
+      "description": "Sustain point, release after and before the sustain point, fadeout, velocity scaling of volume",
+      "file": "sources/synth.osif.flac",
+      "instrument": "points-sustain",
+      "sampleRate": 8000,
+      "controlRate": 100,
+      "notes": [
+        {
+          "key": 60,
+          "velocity": 1,
+          "start": {
+            "seconds": 0
+          },
+          "duration": {
+            "seconds": 1
+          }
+        },
+        {
+          "key": 72,
+          "velocity": 0.25,
+          "start": {
+            "seconds": 0.5
+          },
+          "duration": {
+            "seconds": 0.2
+          }
+        }
+      ]
+    },
+    {
+      "name": "points-sustain-48k",
+      "description": "The same notes rendered at 48 kHz and traced at 200 Hz",
+      "file": "sources/synth.osif.flac",
+      "instrument": "points-sustain",
+      "sampleRate": 48000,
+      "controlRate": 200,
+      "notes": [
+        {
+          "key": 60,
+          "velocity": 1,
+          "start": {
+            "seconds": 0
+          },
+          "duration": {
+            "seconds": 1
+          }
+        },
+        {
+          "key": 72,
+          "velocity": 0.25,
+          "start": {
+            "seconds": 0.5
+          },
+          "duration": {
+            "seconds": 0.2
+          }
+        }
+      ]
+    },
+    {
+      "name": "points-loops",
+      "description": "A sustain loop on volume with partial depth, and a loop on pan that runs before and after note-off",
+      "file": "sources/synth.osif.flac",
+      "instrument": "points-loops",
+      "sampleRate": 8000,
+      "controlRate": 100,
+      "notes": [
+        {
+          "key": 60,
+          "start": {
+            "seconds": 0
+          },
+          "duration": {
+            "seconds": 1.2
+          }
+        }
+      ]
+    },
+    {
+      "name": "points-beats",
+      "description": "Point times in beats at the instrument's reference tempo, 90 BPM",
+      "file": "sources/synth.osif.flac",
+      "instrument": "points-beats",
+      "sampleRate": 8000,
+      "controlRate": 100,
+      "notes": [
+        {
+          "key": 60,
+          "start": {
+            "beats": [
+              0,
+              1
+            ]
+          },
+          "duration": {
+            "beats": [
+              2,
+              1
+            ]
+          }
+        },
+        {
+          "key": 67,
+          "velocity": 0.5,
+          "start": {
+            "beats": [
+              1,
+              2
+            ]
+          },
+          "duration": {
+            "beats": [
+              1,
+              4
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "points-beats-tempo",
+      "description": "The same notes with the tempo given as 150 BPM, which overrides the reference tempo",
+      "file": "sources/synth.osif.flac",
+      "instrument": "points-beats",
+      "tempo": 150,
+      "sampleRate": 8000,
+      "controlRate": 100,
+      "notes": [
+        {
+          "key": 60,
+          "start": {
+            "beats": [
+              0,
+              1
+            ]
+          },
+          "duration": {
+            "beats": [
+              2,
+              1
+            ]
+          }
+        },
+        {
+          "key": 67,
+          "velocity": 0.5,
+          "start": {
+            "beats": [
+              1,
+              2
+            ]
+          },
+          "duration": {
+            "beats": [
+              1,
+              4
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "ahd",
+      "description": "AHD envelopes on volume and pan; without a release stage a voice ends at note-off",
+      "file": "sources/synth.osif.flac",
+      "instrument": "ahd",
+      "sampleRate": 8000,
+      "controlRate": 100,
+      "notes": [
+        {
+          "key": 60,
+          "start": {
+            "seconds": 0
+          },
+          "duration": {
+            "seconds": 0.8
+          }
+        },
+        {
+          "key": 64,
+          "start": {
+            "seconds": 0.1
+          },
+          "duration": {
+            "seconds": 0.05
+          }
+        }
+      ]
+    },
+    {
+      "name": "adsr",
+      "description": "ADSR released during attack, during decay and at sustain, on a ping-pong region with a root key and cents",
+      "file": "sources/synth.osif.flac",
+      "instrument": "adsr",
+      "sampleRate": 8000,
+      "controlRate": 100,
+      "notes": [
+        {
+          "key": 60,
+          "start": {
+            "seconds": 0
+          },
+          "duration": {
+            "seconds": 0.05
+          }
+        },
+        {
+          "key": 62,
+          "start": {
+            "seconds": 0.1
+          },
+          "duration": {
+            "seconds": 0.2
+          }
+        },
+        {
+          "key": 72,
+          "velocity": 0.7,
+          "start": {
+            "seconds": 0.2
+          },
+          "duration": {
+            "seconds": 0.8
+          }
+        }
+      ]
+    },
+    {
+      "name": "lfo-sine",
+      "description": "Sine LFO with a starting phase and fade-in, retriggered by each note",
+      "file": "sources/synth.osif.flac",
+      "instrument": "lfo-sine",
+      "sampleRate": 8000,
+      "controlRate": 100,
+      "notes": [
+        {
+          "key": 60,
+          "start": {
+            "seconds": 0
+          },
+          "duration": {
+            "seconds": 0.6
+          }
+        },
+        {
+          "key": 67,
+          "start": {
+            "seconds": 0.25
+          },
+          "duration": {
+            "seconds": 0.5
+          }
+        }
+      ]
+    },
+    {
+      "name": "lfo-triangle-free",
+      "description": "Free triangle LFO: overlapping voices share the transport's phase",
+      "file": "sources/synth.osif.flac",
+      "instrument": "lfo-triangle-free",
+      "sampleRate": 8000,
+      "controlRate": 100,
+      "notes": [
+        {
+          "key": 60,
+          "start": {
+            "seconds": 0
+          },
+          "duration": {
+            "seconds": 0.5
+          }
+        },
+        {
+          "key": 64,
+          "start": {
+            "seconds": 0.13
+          },
+          "duration": {
+            "seconds": 0.5
+          }
+        },
+        {
+          "key": 67,
+          "start": {
+            "seconds": 0.4
+          },
+          "duration": {
+            "seconds": 0.3
+          }
+        }
+      ]
+    },
+    {
+      "name": "lfo-square-once",
+      "description": "Square LFO that runs one cycle from its phase and then holds",
+      "file": "sources/synth.osif.flac",
+      "instrument": "lfo-square-once",
+      "sampleRate": 8000,
+      "controlRate": 100,
+      "notes": [
+        {
+          "key": 60,
+          "start": {
+            "seconds": 0
+          },
+          "duration": {
+            "seconds": 0.6
+          }
+        }
+      ]
+    },
+    {
+      "name": "lfo-ramps",
+      "description": "Ramp-up LFO with a rate of half a beat at the reference tempo, 140 BPM",
+      "file": "sources/synth.osif.flac",
+      "instrument": "lfo-ramps",
+      "sampleRate": 8000,
+      "controlRate": 100,
+      "notes": [
+        {
+          "key": 60,
+          "start": {
+            "seconds": 0
+          },
+          "duration": {
+            "seconds": 0.7
+          }
+        }
+      ]
+    },
+    {
+      "name": "lfo-ramps-tempo",
+      "description": "The same note at 100 BPM",
+      "file": "sources/synth.osif.flac",
+      "instrument": "lfo-ramps",
+      "tempo": 100,
+      "sampleRate": 8000,
+      "controlRate": 100,
+      "notes": [
+        {
+          "key": 60,
+          "start": {
+            "seconds": 0
+          },
+          "duration": {
+            "seconds": 0.7
+          }
+        }
+      ]
+    },
+    {
+      "name": "lfo-rampdown",
+      "description": "Ramp-down LFO, once, starting at phase 0.5, with a rate of one beat at 120 BPM",
+      "file": "sources/synth.osif.flac",
+      "instrument": "lfo-rampdown",
+      "tempo": 120,
+      "sampleRate": 8000,
+      "controlRate": 100,
+      "notes": [
+        {
+          "key": 60,
+          "start": {
+            "seconds": 0
+          },
+          "duration": {
+            "seconds": 0.8
+          }
+        }
+      ]
+    },
+    {
+      "name": "lfo-random",
+      "description": "Random-shape LFO: each note-on seeds its own generator; the unmapped key 20 still takes noteIndex 2, and notes that start together are numbered in input order",
+      "file": "sources/synth.osif.flac",
+      "instrument": "lfo-random",
+      "sampleRate": 8000,
+      "controlRate": 100,
+      "notes": [
+        {
+          "key": 60,
+          "start": {
+            "seconds": 0
+          },
+          "duration": {
+            "seconds": 0.5
+          }
+        },
+        {
+          "key": 20,
+          "start": {
+            "seconds": 0.1
+          },
+          "duration": {
+            "seconds": 0.2
+          }
+        },
+        {
+          "key": 64,
+          "start": {
+            "seconds": 0.2
+          },
+          "duration": {
+            "seconds": 0.5
+          }
+        },
+        {
+          "key": 67,
+          "start": {
+            "seconds": 0.4
+          },
+          "duration": {
+            "seconds": 0.4
+          }
+        },
+        {
+          "key": 72,
+          "start": {
+            "seconds": 0.4
+          },
+          "duration": {
+            "seconds": 0.4
+          }
+        }
+      ]
+    },
+    {
+      "name": "lfo-random-free",
+      "description": "Free random-shape LFO with noteIndex 0, drawn from transport time",
+      "file": "sources/synth.osif.flac",
+      "instrument": "lfo-random-free",
+      "sampleRate": 8000,
+      "controlRate": 100,
+      "notes": [
+        {
+          "key": 60,
+          "start": {
+            "seconds": 0
+          },
+          "duration": {
+            "seconds": 0.5
+          }
+        },
+        {
+          "key": 64,
+          "start": {
+            "seconds": 0.33
+          },
+          "duration": {
+            "seconds": 0.4
+          }
+        }
+      ]
+    },
+    {
+      "name": "keymap",
+      "description": "Unpitched, one-shot, reversed, forward loop, ping-pong loop and a one-frame loop, each on its own key range",
+      "file": "sources/synth.osif.flac",
+      "instrument": "keymap",
+      "sampleRate": 8000,
+      "controlRate": 100,
+      "notes": [
+        {
+          "key": 30,
+          "start": {
+            "seconds": 0
+          },
+          "duration": {
+            "seconds": 0.3
+          }
+        },
+        {
+          "key": 40,
+          "start": {
+            "seconds": 0.1
+          },
+          "duration": {
+            "seconds": 0.1
+          }
+        },
+        {
+          "key": 50,
+          "start": {
+            "seconds": 0.2
+          },
+          "duration": {
+            "seconds": 0.3
+          }
+        },
+        {
+          "key": 66,
+          "start": {
+            "seconds": 0.3
+          },
+          "duration": {
+            "seconds": 0.3
+          }
+        },
+        {
+          "key": 80,
+          "start": {
+            "seconds": 0.4
+          },
+          "duration": {
+            "seconds": 0.3
+          }
+        },
+        {
+          "key": 90,
+          "start": {
+            "seconds": 0.5
+          },
+          "duration": {
+            "seconds": 0.4
+          }
+        }
+      ]
+    },
+    {
+      "name": "voices",
+      "description": "Four overlapping notes on a two-voice limit: each new voice cuts the oldest",
+      "file": "sources/synth.osif.flac",
+      "instrument": "voices",
+      "sampleRate": 8000,
+      "controlRate": 100,
+      "notes": [
+        {
+          "key": 60,
+          "start": {
+            "seconds": 0
+          },
+          "duration": {
+            "seconds": 1
+          }
+        },
+        {
+          "key": 62,
+          "start": {
+            "seconds": 0.1
+          },
+          "duration": {
+            "seconds": 1
+          }
+        },
+        {
+          "key": 64,
+          "start": {
+            "seconds": 0.2
+          },
+          "duration": {
+            "seconds": 1
+          }
+        },
+        {
+          "key": 65,
+          "start": {
+            "seconds": 0.3
+          },
+          "duration": {
+            "seconds": 0.2
+          }
+        }
+      ]
+    },
+    {
+      "name": "mono",
+      "description": "A one-voice limit: each note cuts the last",
+      "file": "sources/synth.osif.flac",
+      "instrument": "mono",
+      "sampleRate": 8000,
+      "controlRate": 100,
+      "notes": [
+        {
+          "key": 60,
+          "start": {
+            "seconds": 0
+          },
+          "duration": {
+            "seconds": 0.4
+          }
+        },
+        {
+          "key": 72,
+          "start": {
+            "seconds": 0.2
+          },
+          "duration": {
+            "seconds": 0.4
+          }
+        },
+        {
+          "key": 48,
+          "start": {
+            "seconds": 0.35
+          },
+          "duration": {
+            "seconds": 0.3
+          }
+        }
+      ]
+    },
+    {
+      "name": "above-core",
+      "description": "Filter, cutoff, tracking, random, volume LFO and mod.amount are reported as ignored; only the ADSR is traced",
+      "file": "sources/synth.osif.flac",
+      "instrument": "above-core",
+      "sampleRate": 8000,
+      "controlRate": 100,
+      "notes": [
+        {
+          "key": 60,
+          "velocity": 0.6,
+          "start": {
+            "seconds": 0
+          },
+          "duration": {
+            "seconds": 0.3
+          }
+        }
+      ]
+    },
+    {
+      "name": "example-tone",
+      "description": "The tone example with its notes file",
+      "file": "../examples/tone/tone.osif.flac",
+      "sampleRate": 44100,
+      "controlRate": 100,
+      "notesFile": "../examples/tone/notes.json"
+    },
+    {
+      "name": "example-glass-keys",
+      "description": "The glass-keys example with its notes file",
+      "file": "../examples/glass-keys/glass-keys.osif.flac",
+      "sampleRate": 44100,
+      "controlRate": 100,
+      "notesFile": "../examples/glass-keys/notes.json"
+    },
+    {
+      "name": "example-break",
+      "description": "The break example with its notes file",
+      "file": "../examples/break/break.osif.flac",
+      "sampleRate": 44100,
+      "controlRate": 100,
+      "notesFile": "../examples/break/notes.json"
+    },
+    {
+      "name": "example-saw-cycle",
+      "description": "The saw-cycle example with its notes file",
+      "file": "../examples/saw-cycle/saw-cycle.osif.flac",
+      "sampleRate": 44100,
+      "controlRate": 100,
+      "notesFile": "../examples/saw-cycle/notes.json"
+    }
+  ]
+}

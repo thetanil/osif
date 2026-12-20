@@ -1,0 +1,237 @@
+{
+  "format": "OSIF",
+  "version": "0.1.0",
+  "regions": [
+    { "id": "looped", "name": "Forward loop, root in Hz", "start": 0, "end": 8000,
+      "root": { "hz": 250 }, "loop": { "start": 4000, "end": 8000 } },
+    { "id": "pingpong", "name": "Ping-pong loop, root as key and cents", "start": 8000, "end": 16000,
+      "root": { "key": 60, "cents": -25 }, "loop": { "start": 2000, "end": 6000, "mode": "pingpong" } },
+    { "id": "shot", "name": "One-shot", "start": 0, "end": 4000, "root": { "hz": 250 }, "oneShot": true },
+    { "id": "rev", "name": "Reversed, root key 69", "start": 4000, "end": 8000,
+      "root": { "key": 69 }, "reverse": true, "loop": { "start": 0, "end": 2000 } },
+    { "id": "drum", "name": "Unpitched, panned, with gain", "start": 12000, "end": 16000,
+      "pitched": false, "gain": 0.5, "pan": -0.5 },
+    { "id": "edge", "name": "Short region with a one-frame loop at its end", "start": 100, "end": 1100,
+      "root": { "hz": 250 }, "loop": { "start": 999, "end": 1000 } }
+  ],
+  "instruments": [
+    {
+      "id": "points-sustain",
+      "name": "Points envelope with a sustain point, fadeout and velocity scaling",
+      "volume": 0.8,
+      "keymap": [{ "keys": [0, 127], "region": "looped" }],
+      "voice": { "maxVoices": 0, "fadeout": { "seconds": 0.25 }, "velocityAmount": 0.5 },
+      "modulators": [
+        { "id": "env", "type": "points", "target": "volume", "amount": 1,
+          "points": [
+            { "time": { "seconds": 0 }, "value": 0 },
+            { "time": { "seconds": 0.05 }, "value": 1 },
+            { "time": { "seconds": 0.3 }, "value": 0.6 },
+            { "time": { "seconds": 0.8 }, "value": 0 }
+          ],
+          "sustain": 2 }
+      ]
+    },
+    {
+      "id": "points-loops",
+      "name": "Sustain loop on volume, free loop on pan, partial depth",
+      "keymap": [{ "keys": [0, 127], "region": "looped" }],
+      "voice": { "maxVoices": 0, "fadeout": { "seconds": 0.5 } },
+      "modulators": [
+        { "id": "amp", "type": "points", "target": "volume", "amount": 0.75,
+          "points": [
+            { "time": { "seconds": 0 }, "value": 0 },
+            { "time": { "seconds": 0.1 }, "value": 1 },
+            { "time": { "seconds": 0.2 }, "value": 0.5 },
+            { "time": { "seconds": 0.35 }, "value": 0.9 },
+            { "time": { "seconds": 0.6 }, "value": 0 }
+          ],
+          "sustain": [1, 3] },
+        { "id": "wobble", "type": "points", "target": "pan", "amount": 0.8,
+          "points": [
+            { "time": { "seconds": 0 }, "value": 0 },
+            { "time": { "seconds": 0.1 }, "value": -1 },
+            { "time": { "seconds": 0.3 }, "value": 1 },
+            { "time": { "seconds": 0.4 }, "value": 0.25 }
+          ],
+          "loop": [1, 3] }
+      ]
+    },
+    {
+      "id": "points-beats",
+      "name": "Points envelope in beats at the reference tempo",
+      "referenceTempo": { "bpm": 90 },
+      "keymap": [{ "keys": [0, 127], "region": "looped" }],
+      "voice": { "maxVoices": 0 },
+      "modulators": [
+        { "id": "env", "type": "points", "target": "volume", "amount": 1,
+          "points": [
+            { "time": { "beats": [0, 1] }, "value": 0 },
+            { "time": { "beats": [1, 8] }, "value": 1 },
+            { "time": { "beats": [1, 2] }, "value": 0.4 },
+            { "time": { "beats": [3, 2] }, "value": 0 }
+          ],
+          "sustain": 2 }
+      ]
+    },
+    {
+      "id": "ahd",
+      "name": "AHD on volume, no release stage, so voices end at note-off",
+      "keymap": [{ "keys": [0, 127], "region": "looped" }],
+      "voice": { "maxVoices": 0 },
+      "modulators": [
+        { "id": "amp", "type": "ahd", "target": "volume", "amount": 1,
+          "attack": { "seconds": 0.02 }, "hold": { "seconds": 0.1 }, "decay": { "seconds": 0.4 } },
+        { "id": "swing", "type": "ahd", "target": "pan", "amount": -0.6,
+          "attack": { "seconds": 0.2 }, "hold": { "seconds": 0 }, "decay": { "seconds": 0.2 } }
+      ]
+    },
+    {
+      "id": "adsr",
+      "name": "ADSR on volume, released before and after reaching sustain",
+      "pan": 0.4,
+      "keymap": [{ "keys": [0, 127], "region": "pingpong" }],
+      "voice": { "maxVoices": 0 },
+      "modulators": [
+        { "id": "amp", "type": "adsr", "target": "volume", "amount": 1,
+          "attack": { "seconds": 0.1 }, "decay": { "seconds": 0.2 }, "sustain": 0.5, "release": { "seconds": 0.3 } },
+        { "id": "spread", "type": "adsr", "target": "pan", "amount": 1,
+          "attack": { "seconds": 0.3 }, "decay": { "seconds": 0.1 }, "sustain": 0.8, "release": { "seconds": 0.1 } }
+      ]
+    },
+    {
+      "id": "lfo-sine",
+      "name": "Sine LFO on pitch, retrigger, phase and fade-in",
+      "keymap": [{ "keys": [0, 127], "region": "looped" }],
+      "voice": { "maxVoices": 0, "fadeout": { "seconds": 0.1 } },
+      "modulators": [
+        { "id": "vib", "type": "lfo", "target": "pitch", "amount": 50,
+          "shape": "sine", "rate": { "hz": 5 }, "phase": 0.25, "trigger": "retrigger",
+          "fadeIn": { "seconds": 0.2 } }
+      ]
+    },
+    {
+      "id": "lfo-triangle-free",
+      "name": "Triangle LFO on pitch, free-running from transport time",
+      "keymap": [{ "keys": [0, 127], "region": "looped" }],
+      "voice": { "maxVoices": 0 },
+      "modulators": [
+        { "id": "vib", "type": "lfo", "target": "pitch", "amount": 100,
+          "shape": "triangle", "rate": { "hz": 3 }, "trigger": "free" }
+      ]
+    },
+    {
+      "id": "lfo-square-once",
+      "name": "Square LFO on pitch, one cycle then hold",
+      "keymap": [{ "keys": [0, 127], "region": "looped" }],
+      "voice": { "maxVoices": 0 },
+      "modulators": [
+        { "id": "vib", "type": "lfo", "target": "pitch", "amount": 200,
+          "shape": "square", "rate": { "hz": 4 }, "phase": 0.1, "trigger": "once" }
+      ]
+    },
+    {
+      "id": "lfo-ramps",
+      "name": "Ramp-up LFO with its rate in beats; a second pitch LFO is above the core",
+      "referenceTempo": { "bpm": 140 },
+      "keymap": [{ "keys": [0, 127], "region": "looped" }],
+      "voice": { "maxVoices": 0 },
+      "modulators": [
+        { "id": "up", "type": "lfo", "target": "pitch", "amount": 1200,
+          "shape": "rampUp", "rate": { "beats": [1, 2] } },
+        { "id": "down", "type": "lfo", "target": "pitch", "amount": 100,
+          "shape": "rampDown", "rate": { "hz": 2 } }
+      ]
+    },
+    {
+      "id": "lfo-rampdown",
+      "name": "Ramp-down LFO, once, with a phase",
+      "keymap": [{ "keys": [0, 127], "region": "looped" }],
+      "voice": { "maxVoices": 0 },
+      "modulators": [
+        { "id": "down", "type": "lfo", "target": "pitch", "amount": 300,
+          "shape": "rampDown", "rate": { "beats": [1, 1] }, "phase": 0.5, "trigger": "once" }
+      ]
+    },
+    {
+      "id": "lfo-random",
+      "name": "Random-shape LFO seeded per note; an unmapped key still counts as a note-on",
+      "seed": 1234567,
+      "keymap": [{ "keys": [36, 96], "region": "looped" }],
+      "voice": { "maxVoices": 0 },
+      "modulators": [
+        { "id": "amp", "type": "ahd", "target": "volume", "amount": 0.5,
+          "attack": { "seconds": 0 }, "hold": { "seconds": 0.3 }, "decay": { "seconds": 0.3 } },
+        { "id": "rnd", "type": "lfo", "target": "pitch", "amount": 400,
+          "shape": "random", "rate": { "hz": 8 }, "phase": 0.5 }
+      ]
+    },
+    {
+      "id": "lfo-random-free",
+      "name": "Free random-shape LFO, which uses noteIndex 0 and transport time",
+      "seed": 99,
+      "keymap": [{ "keys": [0, 127], "region": "looped" }],
+      "voice": { "maxVoices": 0 },
+      "modulators": [
+        { "id": "rnd", "type": "lfo", "target": "pitch", "amount": 100,
+          "shape": "random", "rate": { "hz": 5 }, "trigger": "free" }
+      ]
+    },
+    {
+      "id": "keymap",
+      "name": "Every region kind on one keymap",
+      "keymap": [
+        { "keys": [24, 35], "region": "drum" },
+        { "keys": [36, 47], "region": "shot" },
+        { "keys": [48, 59], "region": "rev" },
+        { "keys": [60, 71], "region": "looped" },
+        { "keys": [72, 83], "region": "pingpong" },
+        { "keys": [84, 95], "region": "edge" }
+      ],
+      "voice": { "maxVoices": 0, "fadeout": { "seconds": 0.05 } },
+      "modulators": [
+        { "id": "env", "type": "points", "target": "volume", "amount": 1,
+          "points": [
+            { "time": { "seconds": 0 }, "value": 1 },
+            { "time": { "seconds": 0.2 }, "value": 0.5 }
+          ],
+          "sustain": 1 }
+      ]
+    },
+    {
+      "id": "voices",
+      "name": "A two-voice limit that cuts the oldest voice",
+      "keymap": [{ "keys": [0, 127], "region": "looped" }],
+      "voice": { "maxVoices": 2, "fadeout": { "seconds": 0.5 } },
+      "modulators": [
+        { "id": "amp", "type": "adsr", "target": "volume", "amount": 1,
+          "attack": { "seconds": 0.01 }, "decay": { "seconds": 0.1 }, "sustain": 0.7, "release": { "seconds": 0.4 } }
+      ]
+    },
+    {
+      "id": "mono",
+      "name": "A one-voice limit",
+      "keymap": [{ "keys": [0, 127], "region": "pingpong" }],
+      "voice": { "maxVoices": 1 }
+    },
+    {
+      "id": "above-core",
+      "name": "Features above the core, which are reported and skipped",
+      "keymap": [{ "keys": [0, 127], "region": "looped" }],
+      "voice": { "maxVoices": 0 },
+      "filter": { "mode": "lowpass", "cutoff": { "hz": 2000 }, "resonance": 0.2, "slope": 24 },
+      "modulators": [
+        { "id": "amp", "type": "adsr", "target": "volume", "amount": 1,
+          "attack": { "seconds": 0.01 }, "decay": { "seconds": 0.1 }, "sustain": 0.5, "release": { "seconds": 0.1 } },
+        { "id": "cut", "type": "ahd", "target": "cutoff", "amount": 1200,
+          "attack": { "seconds": 0.01 }, "hold": { "seconds": 0.1 }, "decay": { "seconds": 0.2 } },
+        { "id": "vel", "type": "tracking", "target": "pan", "amount": 1,
+          "source": "velocity", "in": [0, 1], "out": [-1, 1] },
+        { "id": "rnd", "type": "random", "target": "volume", "amount": 0.3, "out": [0, 1] },
+        { "id": "trem", "type": "lfo", "target": "volume", "amount": 0.5, "shape": "sine", "rate": { "hz": 6 } },
+        { "id": "depth", "type": "tracking", "target": "mod.amount", "of": "trem", "amount": 1,
+          "source": "note", "in": [36, 96], "out": [0, 1] }
+      ]
+    }
+  ]
+}
