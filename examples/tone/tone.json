@@ -1,0 +1,132 @@
+{
+  "format": "OSIF",
+  "version": "0.1.0",
+  "regions": [
+    {
+      "id": "tone",
+      "start": 0,
+      "end": 44100,
+      "root": {
+        "hz": 262
+      },
+      "loop": {
+        "start": 22050,
+        "end": 44100
+      },
+      "name": "262 Hz tone, 131 cycles per loop"
+    },
+    {
+      "id": "rev",
+      "start": 0,
+      "end": 22050,
+      "reverse": true,
+      "oneShot": true
+    }
+  ],
+  "instruments": [
+    {
+      "id": "lead",
+      "name": "Lead",
+      "keymap": [
+        {
+          "keys": [
+            0,
+            59
+          ],
+          "region": "rev"
+        },
+        {
+          "keys": [
+            60,
+            127
+          ],
+          "region": "tone"
+        }
+      ],
+      "voice": {
+        "maxVoices": 0,
+        "fadeout": {
+          "seconds": 0.3
+        }
+      },
+      "modulators": [
+        {
+          "id": "env",
+          "type": "points",
+          "target": "volume",
+          "amount": 1,
+          "points": [
+            {
+              "time": {
+                "seconds": 0
+              },
+              "value": 0
+            },
+            {
+              "time": {
+                "seconds": 0.02
+              },
+              "value": 1
+            },
+            {
+              "time": {
+                "seconds": 0.5
+              },
+              "value": 0.6
+            },
+            {
+              "time": {
+                "seconds": 1.0
+              },
+              "value": 0
+            }
+          ],
+          "sustain": 2
+        },
+        {
+          "id": "vib",
+          "type": "lfo",
+          "target": "pitch",
+          "amount": 30,
+          "shape": "sine",
+          "rate": {
+            "beats": [
+              1,
+              4
+            ]
+          },
+          "fadeIn": {
+            "seconds": 0.3
+          }
+        },
+        {
+          "id": "cut",
+          "type": "adsr",
+          "target": "cutoff",
+          "amount": 1200,
+          "attack": {
+            "seconds": 0.1
+          },
+          "decay": {
+            "seconds": 0.1
+          },
+          "sustain": 0.5,
+          "release": {
+            "seconds": 0.1
+          }
+        }
+      ],
+      "referenceTempo": {
+        "bpm": 120
+      },
+      "volume": 0.5
+    }
+  ],
+  "meta": {
+    "author": "",
+    "license": "Apache-2.0",
+    "tags": [
+      "example"
+    ]
+  }
+}

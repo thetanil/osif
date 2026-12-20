@@ -1,0 +1,63 @@
+[
+ {
+  "key": 60,
+  "start": {
+   "beats": [
+    0,
+    1
+   ]
+  },
+  "duration": {
+   "beats": [
+    2,
+    1
+   ]
+  }
+ },
+ {
+  "key": 64,
+  "start": {
+   "beats": [
+    1,
+    1
+   ]
+  },
+  "duration": {
+   "beats": [
+    2,
+    1
+   ]
+  }
+ },
+ {
+  "key": 67,
+  "start": {
+   "beats": [
+    2,
+    1
+   ]
+  },
+  "duration": {
+   "beats": [
+    2,
+    1
+   ]
+  }
+ },
+ {
+  "key": 48,
+  "velocity": 0.8,
+  "start": {
+   "beats": [
+    4,
+    1
+   ]
+  },
+  "duration": {
+   "beats": [
+    1,
+    4
+   ]
+  }
+ }
+]
