@@ -3,6 +3,14 @@ Open Sound Instrument Format (OSIF)
 
 The specification is [open_sound_instrument_format_osif_draft_spec_v0.1.md](open_sound_instrument_format_osif_draft_spec_v0.1.md), and the JSON Schema for its document model is in [schema/](schema/).
 
+| Part | Where |
+| --- | --- |
+| Specification | [open_sound_instrument_format_osif_draft_spec_v0.1.md](open_sound_instrument_format_osif_draft_spec_v0.1.md) |
+| JSON Schema for the document | [schema/](schema/) |
+| Validator for the rules the schema cannot express | [cmd/osif-validate](cmd/osif-validate/), see [Validating a document](#validating-a-document) |
+| Conformance test vectors | [conformance/](conformance/), see [Conformance test vectors](#conformance-test-vectors) |
+| Reference renderer | [cmd/osif-render](cmd/osif-render/), see [Reference renderer](#reference-renderer) |
+
 ## Examples
 
 Each folder in [examples/](examples/) holds an OSIF file, its document as JSON, and a notes file for the renderer. Appendix A of the specification walks through the first three.
@@ -13,6 +21,39 @@ Each folder in [examples/](examples/) holds an OSIF file, its document as JSON, 
 | [break](examples/break/) | A drum break sliced one region per key, a second instrument sharing the slices, and a reversed slice (A.2) |
 | [saw-cycle](examples/saw-cycle/) | A single-cycle waveform with its root at sample rate divided by cycle length (A.3) |
 | [tone](examples/tone/) | A test tone used by the renderer's tests |
+
+## Validating a document
+
+A document is valid when it passes both the JSON Schema and `osif-validate`. The schema checks the shape of each object; `osif-validate` checks the rules that compare values across objects, such as unique ids, references to regions and modulators, keymap overlaps, region and loop bounds, point envelope order, tuning keys and the SPDX license expression. [schema/README.md](schema/README.md) lists both sets of rules.
+
+```sh
+# Check an OSIF file or a bare JSON document; give as many as you like
+go run ./cmd/osif-validate examples/tone/tone.osif.flac my.json
+
+# Also reject instruments whose requires names an extension this reader does not implement
+go run ./cmd/osif-validate -implements org.example.granular my.osif.flac
+
+# Check the shape against the schema (needs Python and jsonschema)
+python schema/tests/run.py
+```
+
+`osif-validate` reports every problem with a JSON Pointer, and any problem rejects the whole file. Given an OSIF file, it reads the document from the `OSIF` application block and also compares the `audio` object with STREAMINFO. `-q` prints only rejected files. The exit status is 0 when every file passes, 1 when any file is rejected, and 2 on a usage or read error.
+
+## Conformance test vectors
+
+[conformance/](conformance/) holds the test vectors of section 11: the control values the reference renderer produces for a set of files, instruments and notes, sampled at a fixed control rate. They cover key frequencies, region and loop boundaries, every modulator and target value, voice limits, and the random generator of section 9.7. Another implementation renders the same inputs and compares its values with the expected traces.
+
+| Path | Contents |
+| --- | --- |
+| [conformance/cases.json](conformance/cases.json) | Every case: input file, instrument, tempo, sample rate, control rate and notes |
+| [conformance/expected/](conformance/expected/) | The expected trace for each case |
+| [conformance/rng.json](conformance/rng.json) | Vectors for the random generator |
+| [conformance/README.md](conformance/README.md) | The case list, the input and output formats, the timing rules and the comparison tolerance |
+
+```sh
+go test ./conformance        # render every case and compare it with its vector
+go run ./conformance/gen     # rebuild the vectors after a change to the renderer or cases.json
+```
 
 ## Reference renderer
 
@@ -34,14 +75,9 @@ go run ./cmd/osif-render -i examples/tone/tone.osif.flac -notes examples/tone/no
 
 # Make an OSIF file from FLAC or WAV audio and a JSON document
 go run ./cmd/osif-pack -audio my.wav -doc my.json -o my.osif.flac
-
-# Check the rules the JSON Schema cannot express, in an OSIF file or a bare document
-go run ./cmd/osif-validate my.osif.flac my.json
 ```
 
 `osif-pack` fills in the document's `audio` object from the audio, so the integrity fields always match.
-
-`osif-validate` complements the schema: run both to check a document fully. It reports every problem with a JSON Pointer, and any problem rejects the whole file (exit status 1). Given an OSIF file, it also compares the `audio` object with STREAMINFO. `-implements` checks each instrument's `requires` against the extension keys a reader supports.
 
 ### Layout
 
@@ -52,6 +88,7 @@ go run ./cmd/osif-validate my.osif.flac my.json
 | `rng` | The xoshiro128\*\* generator of section 9.7, checked against its test vectors |
 | `wav` | WAV reading and writing |
 | `docrules` | The document rules JSON Schema cannot express (listed in [schema/README.md](schema/README.md)), and SPDX expression checking |
+| `conformance` | The test vectors, the test that checks the renderer against them, and the generator in `conformance/gen` |
 | `cmd/osif-render`, `cmd/osif-pack`, `cmd/osif-validate` | Command-line tools |
 
 ### What it renders
