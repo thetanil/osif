@@ -38,7 +38,8 @@
           {"t":0.16,"mods":[],"volume":1,"pan":0,"pitch":0},
           {"t":0.17,"mods":[],"volume":1,"pan":0,"pitch":0},
           {"t":0.18,"mods":[],"volume":1,"pan":0,"pitch":0},
-          {"t":0.19,"mods":[],"volume":1,"pan":0,"pitch":0}
+          {"t":0.19,"mods":[],"volume":1,"pan":0,"pitch":0},
+          {"t":0.2,"mods":[],"volume":1,"pan":0,"pitch":0}
         ]
       },
       {
@@ -68,7 +69,8 @@
           {"t":0.11,"mods":[],"volume":1,"pan":0,"pitch":0},
           {"t":0.12,"mods":[],"volume":1,"pan":0,"pitch":0},
           {"t":0.13,"mods":[],"volume":1,"pan":0,"pitch":0},
-          {"t":0.14,"mods":[],"volume":1,"pan":0,"pitch":0}
+          {"t":0.14,"mods":[],"volume":1,"pan":0,"pitch":0},
+          {"t":0.15,"mods":[],"volume":1,"pan":0,"pitch":0}
         ]
       },
       {

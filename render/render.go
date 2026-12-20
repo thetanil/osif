@@ -58,6 +58,11 @@ type Ignored struct {
 // DefaultTempo is used when neither the caller nor the instrument gives one.
 const DefaultTempo = 125
 
+// CutFade is how long a voice cut by the voice limit takes to fade out, in
+// seconds: a linear ramp from 1 to 0 that starts at the cutting note-on
+// (section 7).
+const CutFade = 0.005
+
 type rtMod struct {
 	index  int
 	id     string
@@ -83,6 +88,8 @@ type voice struct {
 	released  bool
 	relT      float64
 	done      bool
+	cut       bool    // cut by the voice limit and fading out
+	cutT      float64 // seconds after note-on when the voice was cut
 	endsAtOff bool
 	mods      []rtMod
 	trace     *VoiceTrace
@@ -242,15 +249,25 @@ func (r *renderer) run(notes []Note, tr *Trace) [][]float64 {
 			if v := r.newVoice(n, noteIndex, i, off); v != nil {
 				if limit := r.inst.MaxVoices(); limit > 0 {
 					live := active[:0]
+					n := 0 // voices that count toward the limit
 					for _, a := range active {
 						if !a.done {
 							live = append(live, a)
+							if !a.cut {
+								n++
+							}
 						}
 					}
 					active = live
-					for len(active) >= limit {
-						active[0].done = true // cut the oldest voice
-						active = active[1:]
+					for _, a := range active { // cut the oldest voices
+						if n < limit {
+							break
+						}
+						if !a.cut {
+							a.cut = true
+							a.cutT = float64(i-a.start) / r.outRate
+							n--
+						}
 					}
 				}
 				active = append(active, v)
@@ -380,6 +397,9 @@ func (r *renderer) controls(v *voice, t float64) (vol, pan, cents float64, envDo
 	if v.released && r.fadeout > 0 {
 		vol *= math.Max(0, 1-(t-v.relT)/r.fadeout)
 	}
+	if v.cut {
+		vol *= math.Max(0, 1-(t-v.cutT)/CutFade)
+	}
 	return
 }
 
@@ -415,7 +435,8 @@ func (r *renderer) step(v *voice, i int64, out [][]float64) bool {
 		v.trace.add(t, v, vol, pan, cents)
 		v.nextTrace = v.start + int64(math.Round(float64(len(v.trace.Points))*r.outRate/r.opt.TraceRate))
 	}
-	if envDone || (v.released && r.fadeout > 0 && t-v.relT >= r.fadeout-timeEps) {
+	if envDone || (v.released && r.fadeout > 0 && t-v.relT >= r.fadeout-timeEps) ||
+		(v.cut && t-v.cutT >= CutFade-timeEps) {
 		v.done = true
 		return false
 	}

@@ -38,7 +38,8 @@
           {"t":0.16,"mods":[0.7],"volume":0.7,"pan":0,"pitch":0},
           {"t":0.17,"mods":[0.7],"volume":0.7,"pan":0,"pitch":0},
           {"t":0.18,"mods":[0.7],"volume":0.7,"pan":0,"pitch":0},
-          {"t":0.19,"mods":[0.7],"volume":0.7,"pan":0,"pitch":0}
+          {"t":0.19,"mods":[0.7],"volume":0.7,"pan":0,"pitch":0},
+          {"t":0.2,"mods":[0.7],"volume":0.7,"pan":0,"pitch":0}
         ]
       },
       {
@@ -73,7 +74,8 @@
           {"t":0.16,"mods":[0.7],"volume":0.7,"pan":0,"pitch":0},
           {"t":0.17,"mods":[0.7],"volume":0.7,"pan":0,"pitch":0},
           {"t":0.18,"mods":[0.7],"volume":0.7,"pan":0,"pitch":0},
-          {"t":0.19,"mods":[0.7],"volume":0.7,"pan":0,"pitch":0}
+          {"t":0.19,"mods":[0.7],"volume":0.7,"pan":0,"pitch":0},
+          {"t":0.2,"mods":[0.7],"volume":0.7,"pan":0,"pitch":0}
         ]
       },
       {
