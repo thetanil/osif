@@ -1,0 +1,462 @@
+// Package render is the OSIF reference renderer (section 11): it renders notes
+// played on one instrument offline to PCM. It implements the core feature set
+// of section 1 and reports every feature above the core that it ignores.
+//
+// Its audio output is informative. Interpolation, resampling and the pan law
+// are implementation-defined; this renderer uses linear interpolation and a
+// balance pan law (unity at centre).
+package render
+
+import (
+	"errors"
+	"fmt"
+	"math"
+	"sort"
+
+	"github.com/thetanil/osif/osif"
+)
+
+// Note is one note to render. Times are in seconds.
+type Note struct {
+	Key      int     `json:"key"`
+	Velocity float64 `json:"velocity"`
+	Start    float64 `json:"start"`
+	Duration float64 `json:"duration"`
+}
+
+// Options configure a render.
+type Options struct {
+	// Tempo in BPM, used for every time and rate given in beats. Zero means
+	// the instrument's referenceTempo, or 125 when that is absent.
+	Tempo float64
+	// SampleRate of the output. Zero means the file's sample rate.
+	SampleRate int
+	// MaxTail is how long, in seconds, voices may keep sounding after the last
+	// note-off. Zero means 10 seconds.
+	MaxTail float64
+	// TraceRate, when above zero, records control values at this rate in Hz.
+	TraceRate float64
+}
+
+// Result is a rendered instrument.
+type Result struct {
+	SampleRate int
+	// Channels holds the left and right output.
+	Channels [][]float64
+	// Ignored lists features above the core that were not rendered, each as a
+	// JSON Pointer into the document with a reason.
+	Ignored []Ignored
+	Trace   *Trace
+}
+
+// Ignored is a feature the renderer did not apply.
+type Ignored struct {
+	Path   string `json:"path"`
+	Reason string `json:"reason"`
+}
+
+// DefaultTempo is used when neither the caller nor the instrument gives one.
+const DefaultTempo = 125
+
+type rtMod struct {
+	index  int
+	id     string
+	target string
+	amount float64
+	m      modulator
+}
+
+type voice struct {
+	noteIndex uint32
+	note      Note
+	region    *osif.Region
+	regLen    int64
+	loop      *osif.Loop
+	start     int64 // output sample of note-on
+	offAt     int64 // output sample of note-off
+	keyHz     float64
+	ratio     float64 // key ratio before pitch modulation
+	baseStep  float64 // source frames per output sample before pitch modulation
+	pos       float64
+	dir       float64
+	released  bool
+	relT      float64
+	done      bool
+	endsAtOff bool
+	mods      []rtMod
+	trace     *VoiceTrace
+	nextTrace int64
+}
+
+type renderer struct {
+	f        *osif.File
+	inst     *osif.Instrument
+	instPath string
+	bpm      float64
+	outRate  float64
+	fadeout  float64 // seconds; 0 means none
+	supMods  []int   // indices of supported modulators
+	opt      Options
+}
+
+// Render plays notes on the instrument with the given id.
+func Render(f *osif.File, instrumentID string, notes []Note, opt Options) (*Result, error) {
+	inst, err := f.Doc.Instrument(instrumentID, nil)
+	if err != nil {
+		return nil, err
+	}
+	instIdx := 0
+	for i := range f.Doc.Instruments {
+		if &f.Doc.Instruments[i] == inst {
+			instIdx = i
+		}
+	}
+	r := &renderer{f: f, inst: inst, instPath: fmt.Sprintf("/instruments/%d", instIdx), opt: opt}
+	r.bpm = opt.Tempo
+	if r.bpm == 0 && inst.ReferenceTempo != nil {
+		r.bpm = inst.ReferenceTempo.BPM
+	}
+	if r.bpm == 0 {
+		r.bpm = DefaultTempo
+	}
+	if r.bpm < 0 {
+		return nil, errors.New("tempo must be positive")
+	}
+	if opt.SampleRate == 0 {
+		opt.SampleRate = int(f.SampleRate)
+	}
+	if opt.SampleRate <= 0 {
+		return nil, errors.New("sample rate must be positive")
+	}
+	r.outRate = float64(opt.SampleRate)
+	if opt.MaxTail == 0 {
+		opt.MaxTail = 10
+	}
+	r.opt = opt
+	if inst.Voice != nil && inst.Voice.Fadeout != nil {
+		r.fadeout = inst.Voice.Fadeout.Sec(r.bpm)
+	}
+	for _, n := range notes {
+		if n.Key < 0 || n.Key > 127 {
+			return nil, fmt.Errorf("note key %d out of range 0..127", n.Key)
+		}
+		if n.Velocity < 0 || n.Velocity > 1 {
+			return nil, fmt.Errorf("note velocity %v out of range 0..1", n.Velocity)
+		}
+		if n.Start < 0 || n.Duration < 0 {
+			return nil, errors.New("note start and duration must not be negative")
+		}
+	}
+	res := &Result{SampleRate: opt.SampleRate}
+	res.Ignored = r.checkSupport()
+	if opt.TraceRate > 0 {
+		res.Trace = r.newTrace()
+	}
+	res.Channels = r.run(notes, res.Trace)
+	return res, nil
+}
+
+// checkSupport decides which features to render and lists the rest.
+func (r *renderer) checkSupport() []Ignored {
+	var ig []Ignored
+	add := func(path, reason string) { ig = append(ig, Ignored{r.instPath + path, reason}) }
+	in := r.inst
+	if len(in.Tuning) > 0 && string(in.Tuning) != "null" {
+		add("/tuning", "tuning map is above the core; keys use 12-TET with key 69 at 440 Hz")
+	}
+	if len(in.Filter) > 0 && string(in.Filter) != "null" {
+		var mode struct {
+			Mode string `json:"mode"`
+		}
+		_ = jsonUnmarshal(in.Filter, &mode)
+		if mode.Mode != "" && mode.Mode != "off" {
+			add("/filter", "filter is above the core")
+		}
+	}
+	seen := map[string]bool{}
+	for _, e := range in.Keymap {
+		reg := r.f.Doc.Region(e.Region)
+		if reg != nil && reg.SustainLoop != nil && !seen[reg.ID] {
+			seen[reg.ID] = true
+			for i := range r.f.Doc.Regions {
+				if r.f.Doc.Regions[i].ID == reg.ID {
+					ig = append(ig, Ignored{fmt.Sprintf("/regions/%d/sustainLoop", i), "sustain loops on regions are above the core"})
+				}
+			}
+		}
+	}
+	pitchLFO := false
+	for i := range in.Modulators {
+		m := &in.Modulators[i]
+		p := fmt.Sprintf("/modulators/%d", i)
+		switch {
+		case m.Type == "points" && (m.Target == "volume" || m.Target == "pan"):
+			r.supMods = append(r.supMods, i)
+		case m.Type == "lfo" && m.Target == "pitch" && !pitchLFO:
+			pitchLFO = true
+			r.supMods = append(r.supMods, i)
+		case m.Type == "lfo" && m.Target == "pitch":
+			add(p, "only one LFO on pitch is in the core")
+		default:
+			add(p, fmt.Sprintf("%s modulator on %s is above the core", m.Type, m.Target))
+		}
+	}
+	return ig
+}
+
+func (r *renderer) run(notes []Note, tr *Trace) [][]float64 {
+	type event struct {
+		at   int64
+		off  bool
+		note int // index into notes
+	}
+	sorted := make([]int, len(notes))
+	for i := range sorted {
+		sorted[i] = i
+	}
+	// Note-ons are numbered in order of start time, ties in input order.
+	sort.SliceStable(sorted, func(a, b int) bool { return notes[sorted[a]].Start < notes[sorted[b]].Start })
+
+	var last int64
+	ons := make([]event, 0, len(notes))
+	for _, i := range sorted {
+		n := notes[i]
+		on := int64(math.Round(n.Start * r.outRate))
+		off := int64(math.Round((n.Start + n.Duration) * r.outRate))
+		ons = append(ons, event{at: on, note: i})
+		last = max(last, off)
+	}
+	total := last + int64(math.Ceil(r.opt.MaxTail*r.outRate)) + 1
+	out := [][]float64{make([]float64, total), make([]float64, total)}
+
+	var active []*voice
+	var noteIndex uint32
+	next := 0
+	end := int64(0)
+	for i := int64(0); i < total; i++ {
+		for next < len(ons) && ons[next].at == i {
+			noteIndex++
+			n := notes[ons[next].note]
+			off := int64(math.Round((n.Start + n.Duration) * r.outRate))
+			if v := r.newVoice(n, noteIndex, i, off); v != nil {
+				if limit := r.inst.MaxVoices(); limit > 0 {
+					live := active[:0]
+					for _, a := range active {
+						if !a.done {
+							live = append(live, a)
+						}
+					}
+					active = live
+					for len(active) >= limit {
+						active[0].done = true // cut the oldest voice
+						active = active[1:]
+					}
+				}
+				active = append(active, v)
+				if tr != nil {
+					tr.Voices = append(tr.Voices, v.trace)
+				}
+			}
+			next++
+		}
+		any := false
+		for _, v := range active {
+			if v.done {
+				continue
+			}
+			if i == v.offAt {
+				r.noteOff(v, i)
+			}
+			if v.done {
+				continue
+			}
+			if r.step(v, i, out) {
+				any = true
+			}
+		}
+		if any {
+			end = i + 1
+		}
+		if next >= len(ons) && !any && i >= last {
+			break
+		}
+	}
+	return [][]float64{out[0][:end], out[1][:end]}
+}
+
+func (r *renderer) newVoice(n Note, noteIndex uint32, at, off int64) *voice {
+	regID := r.inst.RegionForKey(n.Key)
+	if regID == "" {
+		return nil // keys with no entry are silent
+	}
+	reg := r.f.Doc.Region(regID)
+	v := &voice{
+		noteIndex: noteIndex,
+		note:      n,
+		region:    reg,
+		regLen:    reg.Length(),
+		loop:      reg.Loop,
+		start:     at,
+		offAt:     off,
+		dir:       1,
+		keyHz:     osif.KeyHz12TET(n.Key, 0),
+	}
+	if reg.OneShot {
+		v.offAt = -1 // one-shot regions ignore note-off
+	}
+	v.ratio = 1
+	if reg.IsPitched() {
+		v.ratio = v.keyHz / reg.RootHz()
+	}
+	v.baseStep = v.ratio * float64(r.f.SampleRate) / r.outRate
+	transport := float64(at) / r.outRate
+	hasRelease := false
+	for _, mi := range r.supMods {
+		m := &r.inst.Modulators[mi]
+		var rt modulator
+		switch m.Type {
+		case "points":
+			rt = newPointsEnv(m, r.bpm, reg.OneShot)
+		case "lfo":
+			rt = newLFO(m, r.bpm, m.Target == "volume", transport, r.inst.SeedOrDefault(), noteIndex, uint32(mi))
+		}
+		if m.Target == "volume" && rt.hasRelease() {
+			hasRelease = true
+		}
+		v.mods = append(v.mods, rtMod{index: mi, id: m.ID, target: m.Target, amount: m.Amount, m: rt})
+	}
+	v.endsAtOff = !reg.OneShot && r.fadeout == 0 && !hasRelease
+	if r.opt.TraceRate > 0 {
+		v.trace = r.newVoiceTrace(v)
+	}
+	return v
+}
+
+func (r *renderer) noteOff(v *voice, i int64) {
+	if v.released {
+		return
+	}
+	v.released = true
+	v.relT = float64(i-v.start) / r.outRate
+	for _, m := range v.mods {
+		m.m.release(v.relT)
+	}
+	if v.trace != nil {
+		rt := v.relT
+		v.trace.NoteOff = &rt
+	}
+	if v.endsAtOff {
+		v.done = true
+	}
+}
+
+// controls evaluates every target at t seconds after note-on.
+func (r *renderer) controls(v *voice, t float64) (vol, pan, cents float64, envDone bool) {
+	vol = r.inst.VolumeOrDefault() * v.region.GainOrDefault()
+	pan = r.inst.Pan
+	for _, m := range v.mods {
+		x := m.m.value(t)
+		switch m.target {
+		case "volume":
+			f := 1 - m.amount + m.amount*x
+			vol *= f
+			if f == 0 && m.m.finished(t) {
+				envDone = true // a volume envelope finished at zero
+			}
+		case "pan":
+			pan += m.amount * x
+		case "pitch":
+			cents += m.amount * x
+		}
+	}
+	pan = math.Max(-1, math.Min(1, pan))
+	if v.released && r.fadeout > 0 {
+		vol *= math.Max(0, 1-(t-v.relT)/r.fadeout)
+	}
+	return
+}
+
+// frame returns the stored frame for playback index i of the voice's region.
+func (r *renderer) frame(v *voice, i int64) int64 {
+	if v.region.Reverse {
+		return v.region.End - 1 - i
+	}
+	return v.region.Start + i
+}
+
+func (r *renderer) read(v *voice, ch int) float64 {
+	i0 := int64(math.Floor(v.pos))
+	frac := v.pos - float64(i0)
+	i1 := i0 + 1
+	if v.loop != nil && !v.loop.PingPong() && i1 == v.loop.End {
+		i1 = v.loop.Start
+	}
+	if i1 >= v.regLen {
+		i1 = v.regLen - 1
+	}
+	s0 := r.f.Sample(ch, r.frame(v, i0))
+	s1 := r.f.Sample(ch, r.frame(v, i1))
+	return s0 + (s1-s0)*frac
+}
+
+// step renders one output sample of a voice. It reports whether the voice
+// still sounded at this sample.
+func (r *renderer) step(v *voice, i int64, out [][]float64) bool {
+	t := float64(i-v.start) / r.outRate
+	vol, pan, cents, envDone := r.controls(v, t)
+	if v.trace != nil && i >= v.nextTrace {
+		v.trace.add(t, v, vol, pan, cents)
+		v.nextTrace = v.start + int64(math.Round(float64(len(v.trace.Points))*r.outRate/r.opt.TraceRate))
+	}
+	if envDone || (v.released && r.fadeout > 0 && t-v.relT >= r.fadeout-timeEps) {
+		v.done = true
+		return false
+	}
+	l := r.read(v, 0)
+	rr := l
+	if r.f.Channels == 2 {
+		rr = r.read(v, 1)
+	}
+	out[0][i] += l * vol * math.Min(1, 1-pan)
+	out[1][i] += rr * vol * math.Min(1, 1+pan)
+
+	v.pos += v.dir * v.baseStep * math.Exp2(cents/1200)
+	r.advanceLoop(v)
+	return true
+}
+
+func (r *renderer) advanceLoop(v *voice) {
+	l := v.loop
+	if l == nil {
+		if v.pos >= float64(v.regLen) {
+			v.done = true
+		}
+		return
+	}
+	ls, le := float64(l.Start), float64(l.End)
+	if !l.PingPong() {
+		if v.pos >= le {
+			v.pos = wrap(v.pos, ls, le)
+		}
+		return
+	}
+	lo, hi := ls, le-1
+	if hi <= lo {
+		if v.pos >= lo {
+			v.pos = lo
+		}
+		return
+	}
+	for {
+		switch {
+		case v.dir > 0 && v.pos > hi:
+			v.pos = 2*hi - v.pos
+			v.dir = -1
+		case v.dir < 0 && v.pos < lo:
+			v.pos = 2*lo - v.pos
+			v.dir = 1
+		default:
+			return
+		}
+	}
+}

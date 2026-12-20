@@ -32,3 +32,8 @@ go.work.sum
 # Editor/IDE
 # .idea/
 # .vscode/
+
+# Renderer output and local builds
+*.wav
+/osif-render
+/osif-pack
