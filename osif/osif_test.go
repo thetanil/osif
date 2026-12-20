@@ -137,7 +137,7 @@ func TestReaderRejects(t *testing.T) {
 		}, "overlap"},
 		{"unknown region", func(m map[string]any) {
 			m["instruments"] = []any{map[string]any{"id": "i", "keymap": []any{map[string]any{"keys": []int{0, 1}, "region": "zz"}}}}
-		}, "unknown region"},
+		}, "does not exist"},
 		{"time value with two units", func(m map[string]any) {
 			m["instruments"] = []any{map[string]any{"id": "i", "keymap": []any{}, "voice": map[string]any{
 				"fadeout": map[string]any{"seconds": 1, "beats": []int{1, 4}}}}}
@@ -162,6 +162,41 @@ func TestReaderRejects(t *testing.T) {
 			m["regions"] = []any{map[string]any{"id": "a", "start": 0, "end": 1000, "oneShot": true,
 				"sustainLoop": map[string]any{"start": 0, "end": 10}}}
 		}, "one-shot"},
+		// Rules the reader gets from docrules.
+		{"duplicate region id", func(m map[string]any) {
+			m["regions"] = []any{
+				map[string]any{"id": "a", "start": 0, "end": 1000},
+				map[string]any{"id": "a", "start": 0, "end": 1000},
+			}
+		}, "/regions/1/id: duplicate region id"},
+		{"points out of order", func(m map[string]any) {
+			m["instruments"] = []any{map[string]any{"id": "i", "keymap": []any{}, "modulators": []any{map[string]any{
+				"id": "e", "type": "points", "target": "volume", "amount": 1,
+				"points": []any{
+					map[string]any{"time": map[string]any{"seconds": 0}, "value": 1},
+					map[string]any{"time": map[string]any{"seconds": 0}, "value": 0},
+				}}}}}
+		}, "/modulators/0/points/1/time"},
+		{"sustain index outside points", func(m map[string]any) {
+			m["instruments"] = []any{map[string]any{"id": "i", "keymap": []any{}, "modulators": []any{map[string]any{
+				"id": "e", "type": "points", "target": "volume", "amount": 1, "sustain": 5,
+				"points": []any{map[string]any{"time": map[string]any{"seconds": 0}, "value": 1}}}}}}
+		}, "/modulators/0/sustain: index 5"},
+		{"of names a missing modulator", func(m map[string]any) {
+			m["instruments"] = []any{map[string]any{"id": "i", "keymap": []any{}, "modulators": []any{map[string]any{
+				"id": "d", "type": "lfo", "target": "mod.amount", "of": "nope", "amount": 1,
+				"shape": "sine", "rate": map[string]any{"hz": 1}}}}}
+		}, "/modulators/0/of"},
+		{"mod target without of", func(m map[string]any) {
+			m["instruments"] = []any{map[string]any{"id": "i", "keymap": []any{}, "modulators": []any{map[string]any{
+				"id": "d", "type": "lfo", "target": "mod.amount", "amount": 1,
+				"shape": "sine", "rate": map[string]any{"hz": 1}}}}}
+		}, "/modulators/0/of: is required"},
+		{"duplicate tuning key", func(m map[string]any) {
+			m["instruments"] = []any{map[string]any{"id": "i", "keymap": []any{}, "tuning": map[string]any{
+				"frequencies": []any{map[string]any{"key": 60, "hz": 261}, map[string]any{"key": 60, "hz": 262}}}}}
+		}, "/tuning/frequencies/1/key"},
+		{"uppercase tag", func(m map[string]any) { m["meta"] = map[string]any{"tags": []any{"Drums"}} }, "/meta/tags/0"},
 	}
 	for _, c := range cases {
 		data := build(t, s, testDoc, c.edit)
@@ -169,6 +204,42 @@ func TestReaderRejects(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: got %v, want error containing %q", c.name, err, c.want)
 		}
+	}
+}
+
+// TestValidateDocument checks that Validate, called on a document built in
+// code, runs the docrules checks as well as its own.
+func TestValidateDocument(t *testing.T) {
+	doc := &Document{
+		Format: "OSIF", Version: "0.1.0",
+		Audio: Audio{SampleRate: 44100, Channels: 1, BitsPerSample: 16, Frames: 100},
+		Regions: []Region{
+			{ID: "a", Start: 0, End: 50},
+			{ID: "b", Start: 50, End: 200, Pan: 2},
+		},
+		Instruments: []Instrument{{ID: "i", Keymap: []KeymapEntry{
+			{Keys: [2]int{0, 60}, Region: "a"},
+			{Keys: [2]int{60, 127}, Region: "a"},
+		}}},
+	}
+	err := Validate(doc)
+	var ve *ValidationError
+	if !errors.As(err, &ve) {
+		t.Fatalf("got %v, want a ValidationError", err)
+	}
+	for _, want := range []string{
+		"/regions/1/pan",               // osif
+		"/regions/1/end",               // docrules: past audio.frames
+		"/instruments/0/keymap/1/keys", // docrules: overlap
+	} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("missing %s in:\n%v", want, err)
+		}
+	}
+	doc.Regions[1].End, doc.Regions[1].Pan = 100, 0
+	doc.Instruments[0].Keymap[1].Keys[0] = 61
+	if err := Validate(doc); err != nil {
+		t.Fatalf("fixed document: %v", err)
 	}
 }
 
