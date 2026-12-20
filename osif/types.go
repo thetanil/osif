@@ -1,0 +1,252 @@
+// Package osif reads Open Sound Instrument Format files: a native FLAC stream
+// carrying one JSON document in an APPLICATION metadata block with ID "OSIF".
+// It implements the reader conformance class of section 11 of the draft
+// specification.
+package osif
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+)
+
+// Document is the JSON object stored in a file (section 4). Unknown fields are
+// ignored, as the specification requires within a major version.
+type Document struct {
+	Format      string                     `json:"format"`
+	Version     string                     `json:"version"`
+	Audio       Audio                      `json:"audio"`
+	Regions     []Region                   `json:"regions"`
+	Instruments []Instrument               `json:"instruments"`
+	Annotations map[string]json.RawMessage `json:"annotations,omitempty"`
+	Meta        json.RawMessage            `json:"meta,omitempty"`
+	Extensions  map[string]json.RawMessage `json:"extensions,omitempty"`
+}
+
+// Audio records the expected audio properties (section 3, Integrity).
+type Audio struct {
+	SampleRate    uint32 `json:"sampleRate"`
+	Channels      uint8  `json:"channels"`
+	BitsPerSample uint8  `json:"bitsPerSample"`
+	Frames        uint64 `json:"frames"`
+	MD5           string `json:"md5"`
+}
+
+// Region is a range of frames with optional loops and a root pitch (section 5).
+type Region struct {
+	ID          string                     `json:"id"`
+	Name        string                     `json:"name,omitempty"`
+	Start       int64                      `json:"start"`
+	End         int64                      `json:"end"`
+	Gain        *float64                   `json:"gain,omitempty"`
+	Pitched     *bool                      `json:"pitched,omitempty"`
+	OneShot     bool                       `json:"oneShot,omitempty"`
+	Reverse     bool                       `json:"reverse,omitempty"`
+	Root        *Root                      `json:"root,omitempty"`
+	Loop        *Loop                      `json:"loop,omitempty"`
+	SustainLoop *Loop                      `json:"sustainLoop,omitempty"`
+	Annotations map[string]json.RawMessage `json:"annotations,omitempty"`
+	Extensions  map[string]json.RawMessage `json:"extensions,omitempty"`
+}
+
+// Length is the number of frames in the region.
+func (r *Region) Length() int64 { return r.End - r.Start }
+
+// GainOrDefault returns gain, default 1.
+func (r *Region) GainOrDefault() float64 {
+	if r.Gain == nil {
+		return 1
+	}
+	return *r.Gain
+}
+
+// IsPitched returns pitched, default true.
+func (r *Region) IsPitched() bool { return r.Pitched == nil || *r.Pitched }
+
+// RootHz resolves the root pitch. Key and cents are always resolved in 12-TET
+// with key 69 at 440 Hz. The default is key 60.
+func (r *Region) RootHz() float64 {
+	if r.Root == nil {
+		return KeyHz12TET(60, 0)
+	}
+	if r.Root.Hz != nil {
+		return *r.Root.Hz
+	}
+	key := 60
+	if r.Root.Key != nil {
+		key = *r.Root.Key
+	}
+	return KeyHz12TET(key, r.Root.Cents)
+}
+
+// Root is either {"hz": n} or {"key": k, "cents": c}.
+type Root struct {
+	Hz    *float64 `json:"hz,omitempty"`
+	Key   *int     `json:"key,omitempty"`
+	Cents float64  `json:"cents,omitempty"`
+}
+
+// Loop is a loop inside a region, in frames relative to the region start.
+type Loop struct {
+	Start int64  `json:"start"`
+	End   int64  `json:"end"`
+	Mode  string `json:"mode,omitempty"`
+}
+
+// PingPong reports whether the loop mode is pingpong. The default is forward.
+func (l *Loop) PingPong() bool { return l.Mode == "pingpong" }
+
+// Instrument is a keymap plus playback settings (section 6).
+type Instrument struct {
+	ID             string                     `json:"id"`
+	Name           string                     `json:"name,omitempty"`
+	ShortName      string                     `json:"shortName,omitempty"`
+	Volume         *float64                   `json:"volume,omitempty"`
+	Pan            float64                    `json:"pan,omitempty"`
+	Keymap         []KeymapEntry              `json:"keymap"`
+	Tuning         json.RawMessage            `json:"tuning,omitempty"`
+	Voice          *Voice                     `json:"voice,omitempty"`
+	Filter         json.RawMessage            `json:"filter,omitempty"`
+	Modulators     []Modulator                `json:"modulators,omitempty"`
+	Seed           *uint32                    `json:"seed,omitempty"`
+	ReferenceTempo *Tempo                     `json:"referenceTempo,omitempty"`
+	Requires       []string                   `json:"requires,omitempty"`
+	Annotations    map[string]json.RawMessage `json:"annotations,omitempty"`
+	Extensions     map[string]json.RawMessage `json:"extensions,omitempty"`
+}
+
+// VolumeOrDefault returns volume, default 1.
+func (in *Instrument) VolumeOrDefault() float64 {
+	if in.Volume == nil {
+		return 1
+	}
+	return *in.Volume
+}
+
+// SeedOrDefault returns seed, default 0.
+func (in *Instrument) SeedOrDefault() uint32 {
+	if in.Seed == nil {
+		return 0
+	}
+	return *in.Seed
+}
+
+// MaxVoices returns voice.maxVoices, default 1.
+func (in *Instrument) MaxVoices() int {
+	if in.Voice == nil || in.Voice.MaxVoices == nil {
+		return 1
+	}
+	return *in.Voice.MaxVoices
+}
+
+// RegionForKey returns the region id mapped to key, or "".
+func (in *Instrument) RegionForKey(key int) string {
+	for _, e := range in.Keymap {
+		if key >= e.Keys[0] && key <= e.Keys[1] {
+			return e.Region
+		}
+	}
+	return ""
+}
+
+// KeymapEntry assigns an inclusive key range to a region.
+type KeymapEntry struct {
+	Keys   [2]int `json:"keys"`
+	Region string `json:"region"`
+}
+
+// Voice sets voice behaviour (section 7).
+type Voice struct {
+	MaxVoices *int       `json:"maxVoices,omitempty"`
+	Fadeout   *TimeValue `json:"fadeout,omitempty"`
+}
+
+// Tempo is {"bpm": n}.
+type Tempo struct {
+	BPM float64 `json:"bpm"`
+}
+
+// Modulator is one control source driving one target (section 9). Fields of
+// every type are flattened into one struct.
+type Modulator struct {
+	ID     string  `json:"id"`
+	Type   string  `json:"type"`
+	Target string  `json:"target"`
+	Amount float64 `json:"amount"`
+	Of     string  `json:"of,omitempty"`
+
+	// points
+	Points  []Point  `json:"points,omitempty"`
+	Sustain *Sustain `json:"sustain,omitempty"`
+	Loop    *[2]int  `json:"loop,omitempty"`
+
+	// ahd, adsr (sustain level for adsr is decoded into Sustain.Level)
+	Attack  *TimeValue `json:"attack,omitempty"`
+	Hold    *TimeValue `json:"hold,omitempty"`
+	Decay   *TimeValue `json:"decay,omitempty"`
+	Release *TimeValue `json:"release,omitempty"`
+
+	// lfo
+	Shape   string     `json:"shape,omitempty"`
+	Rate    *RateValue `json:"rate,omitempty"`
+	Phase   float64    `json:"phase,omitempty"`
+	Trigger string     `json:"trigger,omitempty"`
+	FadeIn  *TimeValue `json:"fadeIn,omitempty"`
+
+	// tracking, random
+	Source string      `json:"source,omitempty"`
+	In     *[2]float64 `json:"in,omitempty"`
+	Out    *[2]float64 `json:"out,omitempty"`
+
+	Extensions map[string]json.RawMessage `json:"extensions,omitempty"`
+}
+
+// Point is one point of a point envelope.
+type Point struct {
+	Time  TimeValue `json:"time"`
+	Value float64   `json:"value"`
+}
+
+// Sustain is the polymorphic "sustain" field: an index or an [i, j] pair on a
+// points modulator, or a level from 0 to 1 on an adsr.
+type Sustain struct {
+	Index  *int    // points: hold at this point
+	Pair   *[2]int // points: loop between these points until note-off
+	Level  float64 // adsr: sustain level
+	isPair bool
+}
+
+// IsPair reports whether the sustain is a sustain loop.
+func (s *Sustain) IsPair() bool { return s.isPair }
+
+func (s *Sustain) UnmarshalJSON(b []byte) error {
+	b = bytes.TrimSpace(b)
+	if len(b) > 0 && b[0] == '[' {
+		var p [2]int
+		if err := json.Unmarshal(b, &p); err != nil {
+			return fmt.Errorf("sustain pair: %w", err)
+		}
+		s.Pair, s.isPair = &p, true
+		return nil
+	}
+	var f float64
+	if err := json.Unmarshal(b, &f); err != nil {
+		return fmt.Errorf("sustain: %w", err)
+	}
+	s.Level = f
+	if f == float64(int(f)) {
+		i := int(f)
+		s.Index = &i
+	}
+	return nil
+}
+
+func (s Sustain) MarshalJSON() ([]byte, error) {
+	if s.Pair != nil {
+		return json.Marshal(s.Pair)
+	}
+	if s.Index != nil {
+		return json.Marshal(*s.Index)
+	}
+	return json.Marshal(s.Level)
+}

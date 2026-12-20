@@ -1,0 +1,249 @@
+package render
+
+import (
+	"math"
+
+	"github.com/thetanil/osif/osif"
+	"github.com/thetanil/osif/rng"
+)
+
+// modulator evaluates one modulator of one voice. Every value is a pure
+// function of the time since note-on and the time of note-off, so the same
+// notes give the same values at any output sample rate.
+type modulator interface {
+	// value returns v at t seconds after note-on, in the target's range.
+	value(t float64) float64
+	// release tells the modulator the note was released at t.
+	release(t float64)
+	// finished reports whether an envelope has passed its last point at t.
+	// Modulators that are not envelopes never finish.
+	finished(t float64) bool
+	// hasRelease reports whether note-off changes the modulator's course.
+	hasRelease() bool
+}
+
+// pointsEnv is a modulator of type points (section 9.3).
+type pointsEnv struct {
+	times, values []float64
+	// Markers, as point indices; -1 when absent.
+	sus, susLoopA, susLoopB, loopA, loopB int
+	released                              bool
+	relT, relLT                           float64
+}
+
+func newPointsEnv(m *osif.Modulator, bpm float64, oneShot bool) *pointsEnv {
+	e := &pointsEnv{sus: -1, susLoopA: -1, susLoopB: -1, loopA: -1, loopB: -1}
+	for _, p := range m.Points {
+		e.times = append(e.times, p.Time.Sec(bpm))
+		e.values = append(e.values, p.Value)
+	}
+	// A one-shot region runs point envelopes to their end (section 5), so
+	// sustain markers do not apply.
+	if s := m.Sustain; s != nil && !oneShot {
+		switch {
+		case s.Pair != nil && s.Pair[0] == s.Pair[1]:
+			e.sus = s.Pair[0]
+		case s.Pair != nil:
+			e.susLoopA, e.susLoopB = s.Pair[0], s.Pair[1]
+		case s.Index != nil:
+			e.sus = *s.Index
+		}
+	}
+	if m.Loop != nil {
+		e.loopA, e.loopB = m.Loop[0], m.Loop[1]
+	}
+	return e
+}
+
+func wrap(raw, a, b float64) float64 {
+	return a + math.Mod(raw-a, b-a)
+}
+
+// localTime maps time since note-on to a position on the envelope's own time
+// axis, applying sustain and loop markers.
+func (e *pointsEnv) localTime(t float64) float64 {
+	if e.released && t >= e.relT {
+		raw := e.relLT + (t - e.relT)
+		if e.loopA >= 0 && raw >= e.times[e.loopB] {
+			return wrap(raw, e.times[e.loopA], e.times[e.loopB])
+		}
+		return raw
+	}
+	// Held: the marker whose end is reached first takes effect.
+	inf := math.Inf(1)
+	tSus, tSusLoop, tLoop := inf, inf, inf
+	if e.sus >= 0 {
+		tSus = e.times[e.sus]
+	}
+	if e.susLoopA >= 0 {
+		tSusLoop = e.times[e.susLoopB]
+	}
+	if e.loopA >= 0 {
+		tLoop = e.times[e.loopB]
+	}
+	switch first := math.Min(tSus, math.Min(tSusLoop, tLoop)); {
+	case t < first:
+		return t
+	case first == tSus:
+		return tSus
+	case first == tSusLoop:
+		return wrap(t, e.times[e.susLoopA], tSusLoop)
+	default:
+		return wrap(t, e.times[e.loopA], tLoop)
+	}
+}
+
+// timeEps absorbs rounding in envelope time, so an envelope reaches its last
+// point on the sample where it is due.
+const timeEps = 1e-9
+
+func (e *pointsEnv) value(t float64) float64 {
+	lt := e.localTime(t)
+	n := len(e.times)
+	if lt >= e.times[n-1]-timeEps {
+		return e.values[n-1]
+	}
+	for i := 1; i < n; i++ {
+		if lt < e.times[i] {
+			t0, t1 := e.times[i-1], e.times[i]
+			v0, v1 := e.values[i-1], e.values[i]
+			return v0 + (v1-v0)*(lt-t0)/(t1-t0)
+		}
+	}
+	return e.values[n-1]
+}
+
+func (e *pointsEnv) release(t float64) {
+	if e.released {
+		return
+	}
+	e.relLT = e.localTime(t)
+	e.relT = t
+	e.released = true
+}
+
+func (e *pointsEnv) finished(t float64) bool {
+	if e.loopA >= 0 {
+		return false
+	}
+	if !e.released && (e.sus >= 0 || e.susLoopA >= 0) {
+		return false
+	}
+	return e.localTime(t) >= e.times[len(e.times)-1]-timeEps
+}
+
+// A point envelope has a release stage when it has a sustain marker: the
+// points after it are played after note-off.
+func (e *pointsEnv) hasRelease() bool { return e.sus >= 0 || e.susLoopA >= 0 }
+
+// lfo is a modulator of type lfo (section 9.5).
+type lfo struct {
+	shape, trigger string
+	phase, hz      float64
+	fadeIn         float64
+	unipolar       bool
+	// transport is the host transport time at note-on, for free LFOs.
+	transport float64
+	gen       *rng.Gen
+	randVals  []float64 // bipolar random value per cycle, generated on demand
+}
+
+func newLFO(m *osif.Modulator, bpm float64, unipolar bool, transport float64, seed, noteIndex, modIndex uint32) *lfo {
+	l := &lfo{
+		shape:     m.Shape,
+		trigger:   m.Trigger,
+		phase:     m.Phase - math.Floor(m.Phase),
+		hz:        m.Rate.HzAt(bpm),
+		unipolar:  unipolar,
+		transport: transport,
+	}
+	if l.trigger == "" {
+		l.trigger = "retrigger"
+	}
+	if m.FadeIn != nil {
+		l.fadeIn = m.FadeIn.Sec(bpm)
+	}
+	if l.shape == "random" {
+		if l.trigger == "free" {
+			noteIndex = 0
+		}
+		l.gen = rng.New(seed, noteIndex, modIndex)
+	}
+	return l
+}
+
+// randomAt returns the random value held for cycle k, counted from 0.
+func (l *lfo) randomAt(k int64) float64 {
+	for int64(len(l.randVals)) <= k {
+		l.randVals = append(l.randVals, 2*l.gen.Float()-1)
+	}
+	return l.randVals[k]
+}
+
+// shapeAt returns the bipolar value at phase x in [0, 1]. x = 1 gives the
+// value approached at the end of a cycle.
+func shapeAt(shape string, x float64) float64 {
+	switch shape {
+	case "sine":
+		return math.Sin(2 * math.Pi * x)
+	case "triangle":
+		switch {
+		case x < 0.25:
+			return 4 * x
+		case x < 0.75:
+			return 2 - 4*x
+		default:
+			return 4*x - 4
+		}
+	case "square":
+		if x < 0.5 {
+			return 1
+		}
+		return -1
+	case "rampUp":
+		return 2*x - 1
+	case "rampDown":
+		return 1 - 2*x
+	}
+	return 0
+}
+
+func (l *lfo) value(t float64) float64 {
+	var cycles float64 // cycles elapsed since the LFO's own time zero
+	if l.trigger == "free" {
+		cycles = (l.transport + t) * l.hz
+	} else {
+		cycles = t * l.hz
+	}
+	var b float64
+	switch {
+	case l.trigger == "once" && cycles >= 1:
+		if l.shape == "random" {
+			b = l.randomAt(0)
+		} else {
+			x := l.phase
+			if x == 0 {
+				x = 1
+			}
+			b = shapeAt(l.shape, x)
+		}
+	case l.shape == "random":
+		// A new value at the start of every cycle; the first at time zero.
+		b = l.randomAt(int64(math.Floor(cycles)))
+	default:
+		x := l.phase + cycles
+		b = shapeAt(l.shape, x-math.Floor(x))
+	}
+	v := b
+	if l.unipolar {
+		v = (b + 1) / 2
+	}
+	if l.fadeIn > 0 && t < l.fadeIn {
+		v *= t / l.fadeIn
+	}
+	return v
+}
+
+func (l *lfo) release(float64)       {}
+func (l *lfo) finished(float64) bool { return false }
+func (l *lfo) hasRelease() bool      { return false }

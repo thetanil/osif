@@ -745,22 +745,30 @@ Profile limits:
 
 | Limit | XI | ITI | XRNI | M8 (informative) |
 | --- | --- | --- | --- | --- |
-| Regions per output file | 16 | 99 | 128 | 128 |
+| Regions per output file | 16 | 99 | No limit | 128† |
 | Keys addressed | 96 | 120 | 120 | 128 |
-| Channels | Mono | Stereo | Stereo | Stereo |
+| Channels | Mono | Mono‡ | Stereo | Stereo |
 | Bit depth | 16 | 16 | 24 | 24 |
-| Points per envelope | 12 | 25 | No limit | Not applicable |
+| Points per envelope | 12 | 25 | 1000 | Not applicable |
+| Largest envelope tick | 255 | 9999 | Not applicable | Not applicable |
+| Envelope values | 0 to 64 | Volume 0 to 64; pan and pitch -32 to +32 | 0 to 1 | Not applicable |
 | Modulators | Fixed slots\* | Fixed slots\* | No limit | 4 |
 | Name length | 22 | 25 | No limit | 12 |
 
 \* XI and ITI have no free modulators. Each instrument has a fixed set of places where modulation can be stored. XI has one volume envelope, one pan envelope and one auto-vibrato. ITI has one volume envelope, one pan envelope and one envelope shared between pitch and filter cutoff. However many modulators an instrument has, everything aimed at one target must be baked into that target’s single slot, and a target with no slot is dropped.
+
+† An M8 sampler instrument holds one sample. Several regions can only be written as slices of that sample, mapped one per key in ascending order from the lowest key, so a keymap of any other shape is best effort.
+
+‡ The ITI format has a stereo flag, but Impulse Tracker does not play stereo samples. Some later trackers do, but the profile follows Impulse Tracker.
+
+The XI tick limit is the range FastTracker 2 accepts, although the file field is 16 bits wide. At 125 BPM, 255 ticks last 5.1 seconds. The XRNI point limit follows from the largest envelope length in Renoise, 1000.
 
 Outcome of each feature:
 
 | Feature | XI | ITI | XRNI | M8 (informative) |
 | --- | --- | --- | --- | --- |
 | More regions than the limit | Lowered: split into several files | Lowered: split into several files | Exact | Best effort |
-| Stereo audio | Lowered: mean of left and right | Exact | Exact | Exact |
+| Stereo audio | Lowered: mean of left and right | Lowered: same | Exact | Exact |
 | 24-bit audio | Lowered: rounded to 16-bit, no dither | Lowered: same | Exact | Exact |
 | Forward and ping-pong loops | Exact | Exact | Exact | Best effort |
 | Region sustain loop | Dropped | Exact | Lowered | Best effort |
@@ -769,7 +777,7 @@ Outcome of each feature:
 | Unpitched region | Exact when the region is mapped to a single key. Otherwise lowered: pitch follows the key | Exact | Exact | Exact |
 | One-shot region | Lowered: volume envelope written with no sustain point and no fadeout | Lowered: same | Exact | Best effort |
 | Reversed region | Exact: the audio is written reversed | Exact: same | Exact: same | Best effort |
-| Tuning | Dropped | Dropped | Dropped | Best effort |
+| Tuning | Dropped | Dropped | Dropped§ | Best effort |
 | Voice limit | Section 7 | Section 7 | Section 7 | Best effort |
 | Filter | Section 8 | Section 8 | Section 8 | Best effort |
 | Volume modulators | Lowered: baked to one envelope | Lowered: baked to one envelope | Exact | Best effort |
@@ -779,11 +787,15 @@ Outcome of each feature:
 | Resonance modulators | Dropped | Dropped | Exact | Best effort |
 | `mod.amount`, `mod.rate` | Lowered: baked | Lowered: baked | Lowered: baked | Best effort |
 | `tracking` | Dropped | Note to pan lowered to pitch-pan separation, others dropped | Exact | Best effort |
-| `random` | Dropped | Volume and pan lowered to random variation, others dropped | Exact | Best effort |
+| `random` | Dropped | Volume lowered to random variation, others dropped | Exact | Best effort |
 | `free` LFO on a baked target | Dropped | Dropped | Exact | Best effort |
 | LFO motion after the bake ends | Dropped | Dropped | Exact | Best effort |
 | Sustain loop in `points` | Lowered: sustain at the first point of the pair | Exact | Exact | Best effort |
 | Times in beats | Lowered: fixed at the export tempo | Lowered: same | Exact | Best effort |
+
+§ Renoise 3.5 and later store a Scala tuning with the instrument. A lowering of `tuning` to it is not yet defined (section 12), so version 0.1 drops it.
+
+Impulse Tracker has a random panning variation field, but does not implement it, so `random` on pan is dropped.
 
 **Conflict rules**
 
@@ -800,6 +812,8 @@ Outcome of each feature:
 - An LFO’s motion up to the end of the bake is part of the baked envelope. Its motion after that cannot be represented and is dropped. Baking never creates a loop.
 - Loops come only from point envelopes. When a target has a single modulator and it is a point envelope, its `sustain` and `loop` markers are written to the target format’s envelope unchanged.
 - When a target has more than one modulator, `loop` markers are dropped, and a sustain loop is treated as a sustain at its first point.
+- The bake stops at the profile’s largest envelope tick. A candidate at that tick is the last point, and the rest of the envelope is dropped. The export report lists the target as lowered, with the detail `truncated`.
+- Each candidate value is clamped to the profile’s envelope value range.
 - The candidates are reduced to the profile’s point count with the Visvalingam-Whyatt method, defined below.
 
 **Point reduction**
@@ -881,6 +895,10 @@ These were settled on 20 December 2026 and are written into the sections named.
 
 - [ ] Register the application ID `OSIF` with IANA.
 
+**Decisions needed**
+
+- [ ] XRNI tuning: how `tuning` is written as the Scala tuning of Renoise 3.5, and whether a map of keys to frequencies can be exact.
+
 **To write**
 
 These need no decision, only text.
@@ -900,9 +918,9 @@ These need no decision, only text.
 
 **To verify against the target formats**
 
-The XI and ITI limits and the XRNI and M8 columns in sections 7, 8 and 10 were written from memory of those formats, not checked against their documentation.
+The limits in sections 7, 8 and 10 were checked against the formats’ documentation in December 2026: ITTECH.TXT for ITI, the XM format notes by Matti Hämäläinen and the OpenMPT wiki for XI, the Renoise manual and Lua API for XRNI, and the M8 operation manual of 30 June 2023. These points could not be confirmed from those sources.
 
-- [ ] XI: 16 samples, 96 keys, 12 envelope points, 22-character name, auto-vibrato shapes, one-shot behaviour of an envelope with no sustain point, largest tick position of an envelope point, per-sample volume and pan ranges, absence of an instrument-level pan, note volume always scaling sample volume.
-- [ ] ITI: sample count, 120 keys, 25 envelope nodes, name length, stereo and bit-depth support, filter slope, random variation and pitch-pan separation ranges, envelope sustain-loop behaviour at note-off.
-- [ ] XRNI: new-note actions, one-shot support, filter modes and slopes, loop-until-release behaviour, region and key limits.
-- [ ] M8: region limit, modulator destinations for the sampler, filter types. The M8 mapping stays informative.
+- [ ] XI: the values of the auto-vibrato shapes. Whether XI has an instrument-level pan, and whether note volume always scales sample volume, which the region pan and velocity exports of sections 7 and 10.4 assume.
+- [ ] ITI: the filter slope, which ITTECH.TXT does not state. The fadeout range, given as 0 to 128 in ITTECH.TXT and as 0 to 256 by later trackers.
+- [ ] XRNI: the current limit on samples per instrument. The manual says any number, and a 2009 forum answer gives 255. Whether a region with only `sustainLoop` can be exact, using the loop release option.
+- [ ] M8: the instrument name length, and any changes to slices, filters and modulators in firmware after June 2023. The M8 mapping stays informative.
