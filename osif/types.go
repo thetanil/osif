@@ -39,6 +39,7 @@ type Region struct {
 	Start       int64                      `json:"start"`
 	End         int64                      `json:"end"`
 	Gain        *float64                   `json:"gain,omitempty"`
+	Pan         float64                    `json:"pan,omitempty"`
 	Pitched     *bool                      `json:"pitched,omitempty"`
 	OneShot     bool                       `json:"oneShot,omitempty"`
 	Reverse     bool                       `json:"reverse,omitempty"`
@@ -139,6 +140,14 @@ func (in *Instrument) MaxVoices() int {
 	return *in.Voice.MaxVoices
 }
 
+// VelocityAmount returns voice.velocityAmount, default 1.
+func (in *Instrument) VelocityAmount() float64 {
+	if in.Voice == nil || in.Voice.VelocityAmount == nil {
+		return 1
+	}
+	return *in.Voice.VelocityAmount
+}
+
 // RegionForKey returns the region id mapped to key, or "".
 func (in *Instrument) RegionForKey(key int) string {
 	for _, e := range in.Keymap {
@@ -157,8 +166,9 @@ type KeymapEntry struct {
 
 // Voice sets voice behaviour (section 7).
 type Voice struct {
-	MaxVoices *int       `json:"maxVoices,omitempty"`
-	Fadeout   *TimeValue `json:"fadeout,omitempty"`
+	MaxVoices      *int       `json:"maxVoices,omitempty"`
+	Fadeout        *TimeValue `json:"fadeout,omitempty"`
+	VelocityAmount *float64   `json:"velocityAmount,omitempty"`
 }
 
 // Tempo is {"bpm": n}.

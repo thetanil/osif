@@ -147,6 +147,17 @@ func TestReaderRejects(t *testing.T) {
 				"id": "e", "type": "points", "target": "volume", "amount": 1,
 				"points": []any{map[string]any{"time": map[string]any{"seconds": 0.1}, "value": 1}}}}}}
 		}, "must be zero"},
+		{"region pan out of range", func(m map[string]any) {
+			m["regions"] = []any{map[string]any{"id": "a", "start": 0, "end": 1000, "pan": 1.5}}
+		}, "/regions/0/pan"},
+		{"velocityAmount out of range", func(m map[string]any) {
+			m["instruments"] = []any{map[string]any{"id": "i", "keymap": []any{}, "voice": map[string]any{"velocityAmount": 2}}}
+		}, "velocityAmount"},
+		{"adsr sustain out of range", func(m map[string]any) {
+			m["instruments"] = []any{map[string]any{"id": "i", "keymap": []any{}, "modulators": []any{map[string]any{
+				"id": "e", "type": "adsr", "target": "volume", "amount": 1, "sustain": 2,
+				"attack": map[string]any{"seconds": 0}, "decay": map[string]any{"seconds": 0}, "release": map[string]any{"seconds": 0}}}}}
+		}, "sustain"},
 		{"one-shot with sustain loop", func(m map[string]any) {
 			m["regions"] = []any{map[string]any{"id": "a", "start": 0, "end": 1000, "oneShot": true,
 				"sustainLoop": map[string]any{"start": 0, "end": 10}}}
