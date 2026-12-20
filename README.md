@@ -34,9 +34,14 @@ go run ./cmd/osif-render -i examples/tone/tone.osif.flac -notes examples/tone/no
 
 # Make an OSIF file from FLAC or WAV audio and a JSON document
 go run ./cmd/osif-pack -audio my.wav -doc my.json -o my.osif.flac
+
+# Check the rules the JSON Schema cannot express, in an OSIF file or a bare document
+go run ./cmd/osif-validate my.osif.flac my.json
 ```
 
 `osif-pack` fills in the document's `audio` object from the audio, so the integrity fields always match.
+
+`osif-validate` complements the schema: run both to check a document fully. It reports every problem with a JSON Pointer, and any problem rejects the whole file (exit status 1). Given an OSIF file, it also compares the `audio` object with STREAMINFO. `-implements` checks each instrument's `requires` against the extension keys a reader supports.
 
 ### Layout
 
@@ -46,7 +51,8 @@ go run ./cmd/osif-pack -audio my.wav -doc my.json -o my.osif.flac
 | `render` | Voices, loops, modulators and mixing |
 | `rng` | The xoshiro128\*\* generator of section 9.7, checked against its test vectors |
 | `wav` | WAV reading and writing |
-| `cmd/osif-render`, `cmd/osif-pack` | Command-line tools |
+| `docrules` | The document rules JSON Schema cannot express (listed in [schema/README.md](schema/README.md)), and SPDX expression checking |
+| `cmd/osif-render`, `cmd/osif-pack`, `cmd/osif-validate` | Command-line tools |
 
 ### What it renders
 
