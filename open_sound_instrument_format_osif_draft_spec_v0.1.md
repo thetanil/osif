@@ -621,7 +621,8 @@ A point envelope stores its shape directly as data. It is also the form that oth
 - `points` holds at least one point. The first point’s time MUST be zero, and times MUST increase strictly.
 - All points of one modulator MUST use the same time unit.
 - The value between two points is a straight line. The format has no curved segments.
-- `sustain` is optional. As an index, the envelope holds at that point until note-off. As a pair `[i, j]`, it loops between those points until note-off.
+- `sustain` is optional. As an index, the envelope holds at that point until note-off. As a pair `[i, j]` with i ≤ j, it loops between those points until note-off. A pair with i equal to j is a sustain point and means the same as the index i, as with an ITI sustain loop whose start and end are the same node. A pair with i greater than j is invalid.
+- Every index in `sustain` or `loop` MUST refer to a point in `points`.
 - `loop` is optional. As a pair `[i, j]` with i < j, the envelope loops between those points indefinitely, before and after note-off.
 - After the last point, the envelope holds its final value.
 
