@@ -1,0 +1,241 @@
+package docrules
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"testing"
+)
+
+// validDir holds the documents the schema tests accept. Every one must also
+// pass these rules.
+const validDir = "../schema/tests/valid"
+
+func TestValidDocuments(t *testing.T) {
+	paths, _ := filepath.Glob(filepath.Join(validDir, "*.json"))
+	examples, _ := filepath.Glob("../examples/*/*.json")
+	for _, p := range examples {
+		if filepath.Base(p) != "notes.json" {
+			paths = append(paths, p)
+		}
+	}
+	if len(paths) == 0 {
+		t.Fatal("no valid documents found")
+	}
+	for _, p := range paths {
+		raw, err := os.ReadFile(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if probs := Check(raw, Options{}); len(probs) > 0 {
+			t.Errorf("%s: want no problems, got %v", p, probs)
+		}
+	}
+}
+
+type invalidCase struct {
+	Description string           `json:"description"`
+	Base        string           `json:"base"`
+	Want        string           `json:"want"`
+	Patch       []map[string]any `json:"patch"`
+}
+
+// TestInvalidDocuments patches a valid document to break one rule, and checks
+// that the file is rejected for that rule alone.
+func TestInvalidDocuments(t *testing.T) {
+	raw, err := os.ReadFile("testdata/invalid.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cases []invalidCase
+	if err := json.Unmarshal(raw, &cases); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range cases {
+		t.Run(tc.Description, func(t *testing.T) {
+			base, err := os.ReadFile(filepath.Join(validDir, tc.Base))
+			if err != nil {
+				t.Fatal(err)
+			}
+			var doc any
+			if err := json.Unmarshal(base, &doc); err != nil {
+				t.Fatal(err)
+			}
+			for _, op := range tc.Patch {
+				doc = applyPatch(t, doc, op)
+			}
+			patched, err := json.Marshal(doc)
+			if err != nil {
+				t.Fatal(err)
+			}
+			probs := Check(patched, Options{})
+			if len(probs) == 0 {
+				t.Fatalf("want a problem at %s, got none", tc.Want)
+			}
+			for _, p := range probs {
+				if p.Path != tc.Want {
+					t.Errorf("want problems only at %s, got %s", tc.Want, p)
+				}
+			}
+		})
+	}
+}
+
+// applyPatch applies one JSON Patch (RFC 6902) add, replace or remove.
+func applyPatch(t *testing.T, doc any, op map[string]any) any {
+	t.Helper()
+	path, _ := op["path"].(string)
+	parts := strings.Split(path, "/")[1:]
+	var walk func(node any, parts []string) any
+	walk = func(node any, parts []string) any {
+		key := parts[0]
+		last := len(parts) == 1
+		switch n := node.(type) {
+		case map[string]any:
+			if !last {
+				n[key] = walk(n[key], parts[1:])
+				return n
+			}
+			if op["op"] == "remove" {
+				delete(n, key)
+			} else {
+				n[key] = op["value"]
+			}
+			return n
+		case []any:
+			i := len(n)
+			if key != "-" {
+				var err error
+				if i, err = strconv.Atoi(key); err != nil {
+					t.Fatalf("bad index %q in %s", key, path)
+				}
+			}
+			if !last {
+				n[i] = walk(n[i], parts[1:])
+				return n
+			}
+			switch op["op"] {
+			case "add":
+				return append(n[:i], append([]any{op["value"]}, n[i:]...)...)
+			case "replace":
+				n[i] = op["value"]
+			case "remove":
+				return append(n[:i], n[i+1:]...)
+			}
+			return n
+		}
+		t.Fatalf("cannot patch %s", path)
+		return nil
+	}
+	return walk(doc, parts)
+}
+
+func TestImplements(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join(validDir, "dusty-kit.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if probs := Check(raw, Options{Implements: map[string]bool{"org.example.granular": true}}); len(probs) > 0 {
+		t.Errorf("want no problems, got %v", probs)
+	}
+	probs := Check(raw, Options{Implements: map[string]bool{}})
+	if len(probs) != 1 || probs[0].Path != "/instruments/1/requires/0" {
+		t.Errorf("want one problem at /instruments/1/requires/0, got %v", probs)
+	}
+}
+
+func TestStreamInfo(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join(validDir, "dusty-kit.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	match := StreamInfo{SampleRate: 44100, Channels: 2, BitsPerSample: 24, Frames: 529200, MD5: "9e107d9d372bb6826bd81d3542a419d6"}
+	if probs := Check(raw, Options{StreamInfo: &match}); len(probs) > 0 {
+		t.Errorf("want no problems, got %v", probs)
+	}
+	differ := StreamInfo{SampleRate: 48000, Channels: 1, BitsPerSample: 16, Frames: 1, MD5: "00112233445566778899aabbccddeeff"}
+	probs := Check(raw, Options{StreamInfo: &differ})
+	got := map[string]bool{}
+	for _, p := range probs {
+		got[p.Path] = true
+	}
+	for _, f := range []string{"sampleRate", "channels", "bitsPerSample", "frames", "md5"} {
+		if !got["/audio/"+f] {
+			t.Errorf("want a problem at /audio/%s, got %v", f, probs)
+		}
+	}
+}
+
+func TestDocumentLevel(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		raw  string
+	}{
+		{"not JSON", `{"format":`},
+		{"not an object", `[]`},
+		{"trailing data", `{} {}`},
+		{"byte order mark", "\uFEFF{}"},
+		{"invalid UTF-8", "{\"a\":\"\xff\"}"},
+	} {
+		if probs := Check([]byte(tc.raw), Options{}); len(probs) == 0 {
+			t.Errorf("%s: want a problem, got none", tc.name)
+		}
+	}
+}
+
+// TestWrongShapes checks that values of the wrong type are left to the schema
+// rather than crashing the checker.
+func TestWrongShapes(t *testing.T) {
+	raw := `{"audio":"x","regions":[1,{"id":3,"start":"a","end":null,"loop":[]}],
+		"instruments":[{"keymap":{"a":1},"tuning":[],"modulators":[{"of":1},{"type":"points","points":[{"time":{"beats":[1,0]}},{"time":"x"}],"sustain":"a","loop":[1]}]},"x"],
+		"meta":{"license":3,"tags":"x","url":[]}}`
+	if probs := Check([]byte(raw), Options{StreamInfo: &StreamInfo{}, Implements: map[string]bool{}}); len(probs) != 0 {
+		t.Errorf("want no problems from shape errors, got %v", probs)
+	}
+}
+
+func TestValidSPDX(t *testing.T) {
+	for _, s := range []string{
+		"MIT",
+		"mit",
+		"CC0-1.0",
+		"GPL-2.0-or-later WITH Classpath-exception-2.0",
+		"Apache-2.0 OR MIT",
+		"(MIT OR Apache-2.0) AND CC-BY-4.0",
+		"mit or apache-2.0",
+		"LicenseRef-My-Own.1",
+		"DocumentRef-spdx-tool-1.2:LicenseRef-MIT-Style-2",
+		"LGPL-2.1+",
+		"GPL-2.0", // deprecated, still valid
+		"GPL-3.0-only WITH AdditionRef-my-exception",
+		"((MIT))",
+	} {
+		if err := ValidSPDX(s); err != nil {
+			t.Errorf("%q: want valid, got %v", s, err)
+		}
+	}
+	for _, s := range []string{
+		"",
+		"   ",
+		"Public Domain",
+		"MIT OR",
+		"AND MIT",
+		"MIT Apache-2.0",
+		"(MIT",
+		"MIT)",
+		"MIT WITH",
+		"MIT WITH MIT",
+		"MIT And Apache-2.0",
+		"LicenseRef-",
+		"LicenseRef-a_b",
+		"MIT/X11",
+		"MIT\u00a0OR Apache-2.0",
+		"()",
+	} {
+		if err := ValidSPDX(s); err == nil {
+			t.Errorf("%q: want invalid, got valid", s)
+		}
+	}
+}
