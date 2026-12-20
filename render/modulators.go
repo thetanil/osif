@@ -247,3 +247,91 @@ func (l *lfo) value(t float64) float64 {
 func (l *lfo) release(float64)       {}
 func (l *lfo) finished(float64) bool { return false }
 func (l *lfo) hasRelease() bool      { return false }
+
+// ahdEnv is a modulator of type ahd (section 9.4). Note-off has no effect.
+type ahdEnv struct {
+	attack, hold, decay float64
+}
+
+func newAHD(m *osif.Modulator, bpm float64) *ahdEnv {
+	return &ahdEnv{attack: m.Attack.Sec(bpm), hold: m.Hold.Sec(bpm), decay: m.Decay.Sec(bpm)}
+}
+
+func (e *ahdEnv) value(t float64) float64 {
+	switch {
+	case t < e.attack:
+		return t / e.attack
+	case t < e.attack+e.hold:
+		return 1
+	case t < e.attack+e.hold+e.decay-timeEps:
+		return 1 - (t-e.attack-e.hold)/e.decay
+	}
+	return 0
+}
+
+func (e *ahdEnv) release(float64) {}
+func (e *ahdEnv) finished(t float64) bool {
+	return t >= e.attack+e.hold+e.decay-timeEps
+}
+func (e *ahdEnv) hasRelease() bool { return false }
+
+// adsrEnv is a modulator of type adsr (section 9.4). At note-off it falls
+// from its current value, whatever the stage, to 0 over the release time.
+type adsrEnv struct {
+	attack, decay, sustain, rel float64
+	// oneShot regions never release, so the envelope holds at its sustain
+	// level (section 5).
+	oneShot  bool
+	released bool
+	relT     float64
+	relLevel float64
+}
+
+func newADSR(m *osif.Modulator, bpm float64, oneShot bool) *adsrEnv {
+	return &adsrEnv{
+		attack:  m.Attack.Sec(bpm),
+		decay:   m.Decay.Sec(bpm),
+		sustain: m.Sustain.Level,
+		rel:     m.Release.Sec(bpm),
+		oneShot: oneShot,
+	}
+}
+
+// held returns the value at t for a key that is still held.
+func (e *adsrEnv) held(t float64) float64 {
+	switch {
+	case t < e.attack:
+		return t / e.attack
+	case t < e.attack+e.decay-timeEps:
+		return 1 - (1-e.sustain)*(t-e.attack)/e.decay
+	}
+	return e.sustain
+}
+
+func (e *adsrEnv) value(t float64) float64 {
+	if !e.released || t < e.relT {
+		return e.held(t)
+	}
+	dt := t - e.relT
+	if dt >= e.rel-timeEps {
+		return 0
+	}
+	return e.relLevel * (1 - dt/e.rel)
+}
+
+func (e *adsrEnv) release(t float64) {
+	if e.released || e.oneShot {
+		return
+	}
+	e.relLevel = e.held(t)
+	e.relT = t
+	e.released = true
+}
+
+func (e *adsrEnv) finished(t float64) bool {
+	return e.released && t-e.relT >= e.rel-timeEps
+}
+
+// An adsr always has a release stage, except on a one-shot region, where
+// note-off never reaches it.
+func (e *adsrEnv) hasRelease() bool { return !e.oneShot }

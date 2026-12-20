@@ -75,6 +75,7 @@ type voice struct {
 	start     int64 // output sample of note-on
 	offAt     int64 // output sample of note-off
 	keyHz     float64
+	velFactor float64 // velocity scaling of volume (section 7)
 	ratio     float64 // key ratio before pitch modulation
 	baseStep  float64 // source frames per output sample before pitch modulation
 	pos       float64
@@ -190,7 +191,7 @@ func (r *renderer) checkSupport() []Ignored {
 		m := &in.Modulators[i]
 		p := fmt.Sprintf("/modulators/%d", i)
 		switch {
-		case m.Type == "points" && (m.Target == "volume" || m.Target == "pan"):
+		case (m.Type == "points" || m.Type == "ahd" || m.Type == "adsr") && (m.Target == "volume" || m.Target == "pan"):
 			r.supMods = append(r.supMods, i)
 		case m.Type == "lfo" && m.Target == "pitch" && !pitchLFO:
 			pitchLFO = true
@@ -301,6 +302,8 @@ func (r *renderer) newVoice(n Note, noteIndex uint32, at, off int64) *voice {
 		dir:       1,
 		keyHz:     osif.KeyHz12TET(n.Key, 0),
 	}
+	a := r.inst.VelocityAmount()
+	v.velFactor = 1 - a + a*n.Velocity
 	if reg.OneShot {
 		v.offAt = -1 // one-shot regions ignore note-off
 	}
@@ -317,6 +320,10 @@ func (r *renderer) newVoice(n Note, noteIndex uint32, at, off int64) *voice {
 		switch m.Type {
 		case "points":
 			rt = newPointsEnv(m, r.bpm, reg.OneShot)
+		case "ahd":
+			rt = newAHD(m, r.bpm)
+		case "adsr":
+			rt = newADSR(m, r.bpm, reg.OneShot)
 		case "lfo":
 			rt = newLFO(m, r.bpm, m.Target == "volume", transport, r.inst.SeedOrDefault(), noteIndex, uint32(mi))
 		}
@@ -352,8 +359,8 @@ func (r *renderer) noteOff(v *voice, i int64) {
 
 // controls evaluates every target at t seconds after note-on.
 func (r *renderer) controls(v *voice, t float64) (vol, pan, cents float64, envDone bool) {
-	vol = r.inst.VolumeOrDefault() * v.region.GainOrDefault()
-	pan = r.inst.Pan
+	vol = r.inst.VolumeOrDefault() * v.region.GainOrDefault() * v.velFactor
+	pan = r.inst.Pan + v.region.Pan
 	for _, m := range v.mods {
 		x := m.m.value(t)
 		switch m.target {

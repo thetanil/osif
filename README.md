@@ -55,17 +55,18 @@ The renderer implements the core of section 1. Features above the core are not r
 | Rendered | Reported and skipped |
 | --- | --- |
 | Forward and reversed regions, forward and ping-pong loops | Region `sustainLoop` |
-| Keymap, region gain, one-shot and unpitched regions, `root` in Hz or key and cents | `tuning` (keys use 12-TET, A4 = 440 Hz) |
-| `points` envelopes on volume and pan, with `sustain` and `loop` markers | `filter` and every cutoff or resonance modulator |
-| One `lfo` on pitch, all shapes and triggers, `fadeIn`, rates in Hz or beats | `ahd`, `adsr`, `tracking`, `random`, `mod.*`, LFOs on other targets, a second pitch LFO |
-| `fadeout`, voice limits (any `maxVoices`, not only 1) | |
+| Keymap, region `gain` and `pan`, one-shot and unpitched regions, `root` in Hz or key and cents | `tuning` (keys use 12-TET, A4 = 440 Hz) |
+| `points`, `ahd` and `adsr` envelopes on volume and pan, with `sustain` and `loop` markers on `points` | `filter` and every cutoff or resonance modulator |
+| One `lfo` on pitch, all shapes and triggers, `fadeIn`, rates in Hz or beats | Envelopes on pitch, `tracking`, `random`, `mod.*`, LFOs on volume, pan and other targets, a second pitch LFO |
+| `fadeout`, velocity scaling of volume (`velocityAmount`), voice limits (any `maxVoices`, not only 1) | |
 
 Implementation choices where the draft leaves room:
 
 - Resampling is linear interpolation. Pan is a balance law with unity gain at centre. Output is always stereo.
 - Tempo comes from `-tempo`, then the instrument's `referenceTempo`, then 125 BPM (the export default of section 10.3).
-- A `points` envelope counts as having a release stage when it has a `sustain` marker. Without one, and without `fadeout`, a voice ends at note-off (section 7).
-- On a one-shot region, point envelope `sustain` markers are ignored, so the envelope runs to its end (section 5).
+- A `points` envelope counts as having a release stage when it has a `sustain` marker, and an `adsr` always has one; an `ahd` never does. Without a volume envelope with a release stage, and without `fadeout`, a voice ends at note-off (section 7).
+- An `adsr` released before it reaches its sustain level falls to 0 from the value it had at note-off, over the full `release` time.
+- On a one-shot region, point envelope `sustain` markers are ignored, so the envelope runs to its end, and an `adsr` holds at its sustain level (section 5).
 - An unmapped key starts no voice and cuts nothing, but still counts as a note-on for `noteIndex`.
 - A `random`-shape LFO draws a new value every 1/rate seconds from note-on (from transport time 0 when `free`), independent of `phase`.
 - Any invalid document is rejected as a whole.

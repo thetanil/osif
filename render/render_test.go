@@ -170,18 +170,18 @@ func TestUnmappedKeyIsSilentButCounted(t *testing.T) {
 
 func TestPitchRatio(t *testing.T) {
 	f := rampFile(t, 1000, doc(`{"id":"r","start":0,"end":1000,"oneShot":true}`, "1", ""))
-	res := render(t, f, []Note{{Key: 72, Start: 0}}, Options{})
+	res := render(t, f, []Note{{Key: 72, Velocity: 1, Start: 0}}, Options{})
 	// An octave up plays every second frame.
 	if p := played(res.Channels[0]); len(p) != 500 || p[3] != 6 {
 		t.Fatalf("octave up: len %d, %v", len(p), p[:5])
 	}
 	f = rampFile(t, 1000, doc(`{"id":"r","start":0,"end":1000,"oneShot":true,"pitched":false}`, "1", ""))
-	res = render(t, f, []Note{{Key: 72, Start: 0}}, Options{})
+	res = render(t, f, []Note{{Key: 72, Velocity: 1, Start: 0}}, Options{})
 	if p := played(res.Channels[0]); len(p) != 1000 {
 		t.Fatalf("unpitched: len %d", len(p))
 	}
 	f = rampFile(t, 1000, doc(`{"id":"r","start":0,"end":1000,"oneShot":true,"root":{"hz":440}}`, "1", ""))
-	res = render(t, f, []Note{{Key: 69, Start: 0}}, Options{SampleRate: 500, TraceRate: 10})
+	res = render(t, f, []Note{{Key: 69, Velocity: 1, Start: 0}}, Options{SampleRate: 500, TraceRate: 10})
 	// Output at half the source rate steps two source frames per sample.
 	if p := len(res.Channels[0]); p != 500 || res.Trace.Voices[0].Ratio != 1 {
 		t.Fatalf("resampled: len %d ratio %v", p, res.Trace.Voices[0].Ratio)
@@ -333,4 +333,132 @@ func TestIgnoredFeatures(t *testing.T) {
 	if strings.Join(paths, " ") != want {
 		t.Fatalf("ignored %v, want %s", paths, want)
 	}
+}
+
+// traceAt returns the control values of voice v at sec, for a 100 Hz trace.
+func traceAt(v *VoiceTrace, sec float64) TracePt { return v.Points[int(math.Round(sec*100))] }
+
+func near(t *testing.T, name string, got, want float64) {
+	t.Helper()
+	if math.Abs(got-want) > 1e-9 {
+		t.Errorf("%s: got %v, want %v", name, got, want)
+	}
+}
+
+func TestRegionPan(t *testing.T) {
+	f := rampFile(t, 100, `{"regions":[{"id":"r","start":0,"end":100,"oneShot":true,"pan":0.5}],
+		"instruments":[{"id":"i","pan":-0.25,"keymap":[{"keys":[0,127],"region":"r"}]}]}`)
+	res := render(t, f, []Note{note(0, 0)}, Options{TraceRate: 100})
+	// Region pan adds to the instrument's pan: -0.25 + 0.5 = 0.25.
+	near(t, "pan", res.Trace.Voices[0].Points[0].Pan, 0.25)
+	near(t, "left", res.Channels[0][10], 11.0/32768*0.75)
+	near(t, "right", res.Channels[1][10], 11.0/32768)
+
+	// The sum is clamped to -1..+1.
+	f = rampFile(t, 100, `{"regions":[{"id":"r","start":0,"end":100,"oneShot":true,"pan":0.5}],
+		"instruments":[{"id":"i","pan":0.8,"keymap":[{"keys":[0,127],"region":"r"}]}]}`)
+	res = render(t, f, []Note{note(0, 0)}, Options{TraceRate: 100})
+	near(t, "clamped pan", res.Trace.Voices[0].Points[0].Pan, 1)
+	near(t, "clamped left", res.Channels[0][10], 0)
+}
+
+func TestVelocityScaling(t *testing.T) {
+	for _, c := range []struct {
+		voice string
+		want  float64
+	}{
+		{`{}`, 0.5}, // default velocityAmount is 1: volume follows velocity
+		{`{"velocityAmount":1}`, 0.5},
+		{`{"velocityAmount":0.5}`, 0.75},
+		{`{"velocityAmount":0}`, 1},
+	} {
+		f := rampFile(t, 100, doc(`{"id":"r","start":0,"end":100,"oneShot":true,"gain":0.5}`, c.voice, ""))
+		res := render(t, f, []Note{{Key: 60, Velocity: 0.5}}, Options{TraceRate: 100})
+		// Region gain 0.5 times the velocity factor.
+		near(t, c.voice, res.Trace.Voices[0].Points[0].Volume, 0.5*c.want)
+		near(t, c.voice+" output", res.Channels[0][10], 11.0/32768*0.5*c.want)
+	}
+}
+
+const ahdMods = `,"modulators":[{"id":"env","type":"ahd","target":"volume","amount":1,
+	"attack":{"seconds":0.1},"hold":{"seconds":0.2},"decay":{"seconds":0.2}}]`
+
+func TestAHD(t *testing.T) {
+	f := rampFile(t, 2000, doc(`{"id":"r","start":0,"end":2000}`, "1", ahdMods))
+	res := render(t, f, []Note{note(0, 1)}, Options{TraceRate: 100})
+	if len(res.Ignored) != 0 {
+		t.Fatalf("ignored: %+v", res.Ignored)
+	}
+	v := res.Trace.Voices[0]
+	for sec, want := range map[float64]float64{0: 0, 0.05: 0.5, 0.1: 1, 0.2: 1, 0.3: 1, 0.4: 0.5} {
+		near(t, fmt.Sprintf("ahd at %v", sec), traceAt(v, sec).Volume, want)
+	}
+	// The voice ends when the envelope finishes at zero.
+	if n := len(res.Channels[0]); n != 500 {
+		t.Fatalf("ahd length %d, want 500", n)
+	}
+	// An ahd has no release stage, so with no fadeout note-off ends the voice.
+	res = render(t, f, []Note{note(0, 0.2)}, Options{})
+	if n := len(res.Channels[0]); n != 200 {
+		t.Fatalf("ahd note-off length %d, want 200", n)
+	}
+	// On a one-shot region it runs to its end.
+	f = rampFile(t, 2000, doc(`{"id":"r","start":0,"end":2000,"oneShot":true}`, "1", ahdMods))
+	res = render(t, f, []Note{note(0, 0.01)}, Options{})
+	if n := len(res.Channels[0]); n != 500 {
+		t.Fatalf("ahd one-shot length %d, want 500", n)
+	}
+}
+
+const adsrMods = `,"modulators":[{"id":"env","type":"adsr","target":"volume","amount":1,
+	"attack":{"seconds":0.1},"decay":{"seconds":0.1},"sustain":0.5,"release":{"seconds":0.2}}]`
+
+func TestADSR(t *testing.T) {
+	f := rampFile(t, 2000, doc(`{"id":"r","start":0,"end":2000}`, "1", adsrMods))
+	res := render(t, f, []Note{note(0, 0.5)}, Options{TraceRate: 100})
+	if len(res.Ignored) != 0 {
+		t.Fatalf("ignored: %+v", res.Ignored)
+	}
+	v := res.Trace.Voices[0]
+	for sec, want := range map[float64]float64{0: 0, 0.05: 0.5, 0.1: 1, 0.15: 0.75, 0.2: 0.5, 0.45: 0.5, 0.6: 0.25} {
+		near(t, fmt.Sprintf("adsr at %v", sec), traceAt(v, sec).Volume, want)
+	}
+	if n := len(res.Channels[0]); n != 700 {
+		t.Fatalf("adsr length %d, want 700", n)
+	}
+
+	// Released during the attack, it falls from its current value.
+	res = render(t, f, []Note{note(0, 0.05)}, Options{TraceRate: 100})
+	near(t, "early release", traceAt(res.Trace.Voices[0], 0.15).Volume, 0.25)
+	if n := len(res.Channels[0]); n != 250 {
+		t.Fatalf("early release length %d, want 250", n)
+	}
+
+	// On a one-shot region it holds at its sustain level to the region's end.
+	f = rampFile(t, 1000, doc(`{"id":"r","start":0,"end":1000,"oneShot":true}`, "1", adsrMods))
+	res = render(t, f, []Note{note(0, 0.05)}, Options{TraceRate: 100})
+	near(t, "one-shot sustain", traceAt(res.Trace.Voices[0], 0.9).Volume, 0.5)
+	if n := len(res.Channels[0]); n != 1000 {
+		t.Fatalf("one-shot adsr length %d, want 1000", n)
+	}
+}
+
+func TestEnvelopeOnPan(t *testing.T) {
+	mods := `,"modulators":[{"id":"p","type":"adsr","target":"pan","amount":-0.5,
+		"attack":{"seconds":0.1},"decay":{"seconds":0},"sustain":1,"release":{"seconds":0}},
+		{"id":"x","type":"ahd","target":"pitch","amount":100,
+		"attack":{"seconds":0},"hold":{"seconds":0},"decay":{"seconds":1}}]`
+	f := rampFile(t, 2000, `{"regions":[{"id":"r","start":0,"end":2000,"pan":0.2}],
+		"instruments":[{"id":"i","keymap":[{"keys":[0,127],"region":"r"}],"voice":{"fadeout":{"seconds":0.1}}`+mods+`}]}`)
+	res := render(t, f, []Note{note(0, 0.5)}, Options{TraceRate: 100})
+	// Envelopes on pitch are above the core.
+	if len(res.Ignored) != 1 || res.Ignored[0].Path != "/instruments/0/modulators/1" {
+		t.Fatalf("ignored: %+v", res.Ignored)
+	}
+	v := res.Trace.Voices[0]
+	near(t, "pan at 0", traceAt(v, 0).Pan, 0.2)
+	near(t, "pan at 0.05", traceAt(v, 0.05).Pan, -0.05)
+	near(t, "pan at 0.3", traceAt(v, 0.3).Pan, -0.3)
+	near(t, "pan after release", traceAt(v, 0.55).Pan, 0.2)
+	near(t, "pitch", traceAt(v, 0.3).Pitch, 0)
 }

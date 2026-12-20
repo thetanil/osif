@@ -92,6 +92,9 @@ func (v *validator) region(p string, r *Region, frames uint64) {
 	if r.Gain != nil && (*r.Gain < 0 || !finite(*r.Gain)) {
 		v.addf(p+"/gain", "must be 0 or greater")
 	}
+	if r.Pan < -1 || r.Pan > 1 {
+		v.addf(p+"/pan", "must be -1 to +1")
+	}
 	if r.Root != nil {
 		switch {
 		case r.Root.Hz != nil && r.Root.Key != nil:
@@ -164,6 +167,9 @@ func (v *validator) instrument(p string, in *Instrument, regionIDs map[string]bo
 		if in.Voice.MaxVoices != nil && *in.Voice.MaxVoices < 0 {
 			v.addf(p+"/voice/maxVoices", "must be 0 or greater")
 		}
+		if a := in.Voice.VelocityAmount; a != nil && !(*a >= 0 && *a <= 1) {
+			v.addf(p+"/voice/velocityAmount", "must be 0 to 1")
+		}
 	}
 	if in.ReferenceTempo != nil && (in.ReferenceTempo.BPM <= 0 || !finite(in.ReferenceTempo.BPM)) {
 		v.addf(p+"/referenceTempo/bpm", "must be positive")
@@ -224,6 +230,8 @@ func (v *validator) modulator(p string, m *Modulator, all []Modulator, ids map[s
 	case "adsr":
 		if m.Attack == nil || m.Decay == nil || m.Release == nil || m.Sustain == nil {
 			v.addf(p, "adsr needs attack, decay, sustain and release")
+		} else if m.Sustain.Pair != nil || !(m.Sustain.Level >= 0 && m.Sustain.Level <= 1) {
+			v.addf(p+"/sustain", "an adsr sustain must be a level from 0 to 1")
 		}
 	}
 }
