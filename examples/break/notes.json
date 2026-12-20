@@ -1,0 +1,242 @@
+[
+ {
+  "key": 36,
+  "start": {
+   "beats": [
+    0,
+    2
+   ]
+  },
+  "duration": {
+   "beats": [
+    1,
+    2
+   ]
+  }
+ },
+ {
+  "key": 37,
+  "start": {
+   "beats": [
+    1,
+    2
+   ]
+  },
+  "duration": {
+   "beats": [
+    1,
+    2
+   ]
+  }
+ },
+ {
+  "key": 38,
+  "start": {
+   "beats": [
+    2,
+    2
+   ]
+  },
+  "duration": {
+   "beats": [
+    1,
+    2
+   ]
+  }
+ },
+ {
+  "key": 39,
+  "start": {
+   "beats": [
+    3,
+    2
+   ]
+  },
+  "duration": {
+   "beats": [
+    1,
+    2
+   ]
+  }
+ },
+ {
+  "key": 40,
+  "start": {
+   "beats": [
+    4,
+    2
+   ]
+  },
+  "duration": {
+   "beats": [
+    1,
+    2
+   ]
+  }
+ },
+ {
+  "key": 41,
+  "start": {
+   "beats": [
+    5,
+    2
+   ]
+  },
+  "duration": {
+   "beats": [
+    1,
+    2
+   ]
+  }
+ },
+ {
+  "key": 42,
+  "start": {
+   "beats": [
+    6,
+    2
+   ]
+  },
+  "duration": {
+   "beats": [
+    1,
+    2
+   ]
+  }
+ },
+ {
+  "key": 43,
+  "start": {
+   "beats": [
+    7,
+    2
+   ]
+  },
+  "duration": {
+   "beats": [
+    1,
+    2
+   ]
+  }
+ },
+ {
+  "key": 36,
+  "start": {
+   "beats": [
+    8,
+    2
+   ]
+  },
+  "duration": {
+   "beats": [
+    1,
+    2
+   ]
+  }
+ },
+ {
+  "key": 37,
+  "start": {
+   "beats": [
+    9,
+    2
+   ]
+  },
+  "duration": {
+   "beats": [
+    1,
+    2
+   ]
+  }
+ },
+ {
+  "key": 38,
+  "start": {
+   "beats": [
+    10,
+    2
+   ]
+  },
+  "duration": {
+   "beats": [
+    1,
+    2
+   ]
+  }
+ },
+ {
+  "key": 37,
+  "start": {
+   "beats": [
+    11,
+    2
+   ]
+  },
+  "duration": {
+   "beats": [
+    1,
+    2
+   ]
+  }
+ },
+ {
+  "key": 36,
+  "start": {
+   "beats": [
+    12,
+    2
+   ]
+  },
+  "duration": {
+   "beats": [
+    1,
+    2
+   ]
+  }
+ },
+ {
+  "key": 38,
+  "start": {
+   "beats": [
+    13,
+    2
+   ]
+  },
+  "duration": {
+   "beats": [
+    1,
+    2
+   ]
+  }
+ },
+ {
+  "key": 43,
+  "start": {
+   "beats": [
+    14,
+    2
+   ]
+  },
+  "duration": {
+   "beats": [
+    1,
+    2
+   ]
+  }
+ },
+ {
+  "key": 44,
+  "start": {
+   "beats": [
+    15,
+    2
+   ]
+  },
+  "duration": {
+   "beats": [
+    1,
+    2
+   ]
+  }
+ }
+]

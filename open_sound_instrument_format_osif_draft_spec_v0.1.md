@@ -112,6 +112,22 @@ A file is a native FLAC stream with the document stored in one application metad
 - The document MUST NOT exceed 16,777,211 bytes, the capacity of one FLAC metadata block less the ID.
 - Readers MUST ignore all other metadata blocks. Writers MAY include tags, pictures and seek tables.
 
+**Seek table**
+
+A player starts a voice at a region’s first frame, which can lie anywhere in the stream. A FLAC decoder without a seek table finds that frame by searching the stream, and with one it goes straight to the nearest seek point before it.
+
+- Writers SHOULD include a SEEKTABLE block with a seek point at the `start` frame of every region. Regions that start on the same frame share one point.
+- Writers MAY add further seek points, such as points at loop starts or at regular intervals.
+- The seek table is part of the FLAC stream, not of the document. A FLAC decoder uses it to seek, and the rule above that readers ignore other blocks still holds for the document: a reader MUST NOT depend on the seek table being present or complete.
+
+**Padding**
+
+Editing the document changes the size of the `OSIF` block. A PADDING block lets an editor absorb that change in place, without rewriting the audio that follows the metadata.
+
+- Writers SHOULD place a PADDING block directly after the `OSIF` block, of at least 4,096 bytes or one quarter of the document’s size, whichever is larger.
+- When an editor rewrites the document, it SHOULD take the bytes it needs from that padding, or give back the bytes it frees, so that the two blocks together keep their size and the audio does not move.
+- When the new document does not fit, the editor rewrites the file and SHOULD add fresh padding by the rule above.
+
 **Application ID**
 
 - The application ID is the four ASCII bytes `OSIF`, which is 0x4F534946.
@@ -899,15 +915,15 @@ These were settled on 20 December 2026 and are written into the sections named.
 
 - [ ] XRNI tuning: how `tuning` is written as the Scala tuning of Renoise 3.5, and whether a map of keys to frequencies can be exact.
 
-**To write**
+**Written**
 
-These need no decision, only text.
+These needed no decision, only text, and were written on 20 December 2026.
 
-- [ ] Complete example: one whole document from start to finish.
-- [ ] Drum break example: a break divided into regions, one key per region, a second instrument that maps a subset of the same regions, and a reversed region.
-- [ ] Single-cycle waveform example, with the root frequency as sample rate divided by cycle length.
-- [ ] Seek table: recommend FLAC seek points at region starts.
-- [ ] Padding: recommend a FLAC padding block, so the document can be edited without rewriting the file.
+- [x] Complete example: one whole document from start to finish (appendix A.1).
+- [x] Drum break example: a break divided into regions, one key per region, a second instrument that maps a subset of the same regions, and a reversed region (appendix A.2).
+- [x] Single-cycle waveform example, with the root frequency as sample rate divided by cycle length (appendix A.3).
+- [x] Seek table: recommend FLAC seek points at region starts (section 3).
+- [x] Padding: recommend a FLAC padding block, so the document can be edited without rewriting the file (section 3).
 
 **Deferred to a later version**
 
@@ -924,3 +940,274 @@ The limits in sections 7, 8 and 10 were checked against the formats’ documenta
 - [ ] ITI: the filter slope, which ITTECH.TXT does not state. The fadeout range, given as 0 to 128 in ITTECH.TXT and as 0 to 256 by later trackers.
 - [ ] XRNI: the current limit on samples per instrument. The manual says any number, and a 2009 forum answer gives 255. Whether a region with only `sustainLoop` can be exact, using the loop release option.
 - [ ] M8: the instrument name length, and any changes to slices, filters and modulators in firmware after June 2023. The M8 mapping stays informative.
+
+## Appendix A. Examples
+
+This appendix is informative. Each example is a real file in the repository’s `examples/` folder, with its document as a separate JSON file and a notes file for the reference renderer. The documents below are the documents in those files, and each validates against the published JSON Schema. The audio is synthesised, and its MD5 signatures are those of the stored audio.
+
+### A.1 Complete document
+
+`examples/glass-keys/glass-keys.osif.flac` holds a small keyboard instrument: two notes of a glassy electric piano, each sampled once and looped, mapped below and above middle C. The document uses every top-level field.
+
+```json
+{
+  "format": "OSIF",
+  "version": "0.1.0",
+  "audio": {
+    "sampleRate": 44100,
+    "channels": 1,
+    "bitsPerSample": 16,
+    "frames": 97356,
+    "md5": "848a7dee7ba6af4dd12bc3227c15bd50"
+  },
+  "regions": [
+    {
+      "id": "low",
+      "name": "Glass, low",
+      "start": 0,
+      "end": 48720,
+      "root": { "hz": 131.25 },
+      "loop": { "start": 26544, "end": 48720 },
+      "annotations": { "osif.loudness": { "lufs": -14.2, "peak": 0.8 } }
+    },
+    {
+      "id": "high",
+      "name": "Glass, high",
+      "start": 48720,
+      "end": 97356,
+      "root": { "hz": 525 },
+      "loop": { "start": 26460, "end": 48636 },
+      "annotations": { "osif.loudness": { "lufs": -13.3, "peak": 0.757 } }
+    }
+  ],
+  "instruments": [
+    {
+      "id": "glass",
+      "name": "Glass Keys",
+      "shortName": "GLASSKEYS",
+      "volume": 0.8,
+      "pan": 0,
+      "keymap": [{ "keys": [0, 59], "region": "low" }, { "keys": [60, 127], "region": "high" }],
+      "voice": { "maxVoices": 0, "fadeout": { "seconds": 0.6 }, "velocityAmount": 0.8 },
+      "filter": { "mode": "lowpass", "cutoff": { "hz": 4000 }, "resonance": 0.1, "slope": 12 },
+      "modulators": [
+        {
+          "id": "amp",
+          "type": "adsr",
+          "target": "volume",
+          "amount": 1,
+          "attack": { "seconds": 0.005 },
+          "decay": { "seconds": 0.8 },
+          "sustain": 0.6,
+          "release": { "seconds": 0.5 }
+        },
+        {
+          "id": "vib",
+          "type": "lfo",
+          "target": "pitch",
+          "amount": 12,
+          "shape": "sine",
+          "rate": { "beats": [1, 2] },
+          "fadeIn": { "seconds": 0.4 }
+        },
+        {
+          "id": "bright",
+          "type": "tracking",
+          "target": "cutoff",
+          "amount": 2400,
+          "source": "velocity",
+          "in": [0, 1],
+          "out": [0, 1]
+        },
+        { "id": "spread", "type": "random", "target": "pan", "amount": 0.15, "out": [-1, 1] }
+      ],
+      "seed": 2026,
+      "referenceTempo": { "bpm": 120 },
+      "annotations": {
+        "org.example.labels": { "version": "1", "generator": "hand-labelled", "category": "keys" }
+      }
+    }
+  ],
+  "annotations": {
+    "org.example.labels": { "version": "1", "generator": "hand-labelled", "notes": ["C3", "C5"] }
+  },
+  "meta": {
+    "name": "Glass Keys",
+    "author": "OSIF project",
+    "license": "CC0-1.0",
+    "copyright": "No rights reserved",
+    "url": "https://github.com/thetanil/osif",
+    "description": "Two looped samples of a synthesised glassy electric piano, split at middle C.",
+    "tags": ["keys", "example"]
+  },
+  "extensions": { "org.example.editor": { "selectedInstrument": "glass" } }
+}
+```
+
+Reading it from top to bottom:
+
+- **`format` and `version`** identify the document. A reader rejects any other major version.
+- **`audio`** records the decoded audio: 97,356 frames of 16-bit mono at 44.1 kHz. A reader compares every field with STREAMINFO before it uses a single frame position (section 3).
+- **`regions`** cut the audio into two notes. `low` covers frames 0 to 48,720 and `high` the frames after it. Each loop runs to the end of its region, so the sound after the attack repeats for as long as the voice lasts.
+- **`root`** is given in Hz. The notes were synthesised with periods of exactly 336 and 84 frames, so their frequencies are 44,100 / 336 = 131.25 Hz and 44,100 / 84 = 525 Hz, about 5.8 cents above C3 and C5. The `key` form would need a rounded `cents` value, and the `hz` form is exact. Each loop is a whole number of periods long (66 periods of 336 frames, and 264 of 84 frames), and starts once the attack has died away, so it repeats without a seam as stored (section 5).
+- **`annotations`** on each region record its loudness under `osif.loudness`, and the instrument and the document each carry a labelling scheme. Removing all of them would leave playback unchanged.
+- **`keymap`** maps keys 0 to 59 to `low` and keys 60 to 127 to `high`. Every key plays exactly one region.
+- **`voice`** lets notes overlap (`maxVoices` 0), fades each voice out over 0.6 seconds after note-off, and lets velocity vary volume over 80% of its range, so a note at velocity 0 still sounds at 20%.
+- **`filter`** is a gentle 12 dB low-pass at 4 kHz.
+- **`modulators`** shape each voice. `amp` is an ADSR on volume. `vib` is a vibrato of ±12 cents with one cycle every half beat, 4 Hz at the reference tempo, faded in over 0.4 seconds. `bright` opens the filter by up to two octaves (2,400 cents) as velocity rises. `spread` places each note at a random pan between -0.15 and +0.15.
+- **`seed`** fixes the random values of `spread`, so every conforming renderer places the same notes at the same pans (section 9.7).
+- **`referenceTempo`** gives the tempo for the vibrato rate when the host supplies none, and the default export tempo.
+- **`meta`** names and licenses the library. **`extensions`** carries an editor’s state under its own reverse-domain key, which every other reader ignores.
+
+Exported to XI at its reference tempo of 120 BPM, the instrument keeps its two regions with their loops, its fadeout and its vibrato. `amp` is baked into the volume envelope, with its sustain as the envelope’s sustain point, and `vib` is lowered to auto-vibrato at 4 Hz. The voice limit and velocity depth are dropped, so the instrument behaves as `maxVoices` 1 and full velocity scaling. The filter is dropped, which drops `bright` with it, and `spread` is dropped because XI has no random modulation.
+
+### A.2 Drum break
+
+`examples/break/break.osif.flac` holds one bar of a drum break at 100 BPM, 2.4 seconds or 105,840 frames. The bar is cut into eight eighth-note slices of 13,230 frames, each starting on a hit.
+
+```json
+{
+  "format": "OSIF",
+  "version": "0.1.0",
+  "audio": {
+    "sampleRate": 44100,
+    "channels": 1,
+    "bitsPerSample": 16,
+    "frames": 105840,
+    "md5": "e8033697a77351516e6a426b83210c46"
+  },
+  "regions": [
+    { "id": "k1", "name": "Kick 1", "start": 0, "end": 13230, "pitched": false, "oneShot": true },
+    { "id": "h1", "name": "Hat 1", "start": 13230, "end": 26460, "pitched": false, "oneShot": true },
+    { "id": "s1", "name": "Snare 1", "start": 26460, "end": 39690, "pitched": false, "oneShot": true },
+    { "id": "h2", "name": "Hat 2", "start": 39690, "end": 52920, "pitched": false, "oneShot": true },
+    { "id": "k2", "name": "Kick 2", "start": 52920, "end": 66150, "pitched": false, "oneShot": true },
+    { "id": "k3", "name": "Kick 3", "start": 66150, "end": 79380, "pitched": false, "oneShot": true },
+    { "id": "s2", "name": "Snare 2", "start": 79380, "end": 92610, "pitched": false, "oneShot": true },
+    { "id": "h3", "name": "Hat 3", "start": 92610, "end": 105840, "pitched": false, "oneShot": true },
+    {
+      "id": "s1-rev",
+      "name": "Snare 1, reversed",
+      "start": 26460,
+      "end": 39690,
+      "pitched": false,
+      "oneShot": true,
+      "reverse": true
+    }
+  ],
+  "instruments": [
+    {
+      "id": "break",
+      "name": "Break, sliced",
+      "shortName": "BREAK",
+      "keymap": [
+        { "keys": [36, 36], "region": "k1" },
+        { "keys": [37, 37], "region": "h1" },
+        { "keys": [38, 38], "region": "s1" },
+        { "keys": [39, 39], "region": "h2" },
+        { "keys": [40, 40], "region": "k2" },
+        { "keys": [41, 41], "region": "k3" },
+        { "keys": [42, 42], "region": "s2" },
+        { "keys": [43, 43], "region": "h3" },
+        { "keys": [44, 44], "region": "s1-rev" }
+      ],
+      "voice": { "maxVoices": 1 },
+      "referenceTempo": { "bpm": 100 }
+    },
+    {
+      "id": "kit",
+      "name": "Break kit",
+      "shortName": "BREAKKIT",
+      "keymap": [
+        { "keys": [36, 36], "region": "k1" },
+        { "keys": [37, 37], "region": "s1-rev" },
+        { "keys": [38, 38], "region": "s1" },
+        { "keys": [42, 42], "region": "h1" }
+      ],
+      "voice": { "maxVoices": 0 },
+      "referenceTempo": { "bpm": 100 }
+    }
+  ],
+  "meta": {
+    "name": "Break",
+    "license": "CC0-1.0",
+    "description": "One bar of a synthesised drum break at 100 BPM, cut into eighth-note slices.",
+    "tags": ["drums", "break", "example"]
+  }
+}
+```
+
+- **One key per region.** The instrument `break` maps the eight slices to keys 36 to 43 in playing order. Playing those keys on successive eighth notes at 100 BPM rebuilds the bar, and the reference renderer reproduces the stored audio frame for frame. Played in another order, the same keys rearrange the break.
+- **Unpitched one-shot slices.** Every slice sets `pitched` to `false`, so it plays at its recorded pitch on whatever key maps it, and `oneShot` to `true`, so a short trigger note still plays the whole slice. Without `pitched` set to `false`, a slice would play at the default root, key 60, and key 36 would play it two octaves down.
+- **Shared regions.** The instrument `kit` maps a subset of the same regions to the General MIDI drum keys: the first kick on 36, the first snare on 38 and the first hat on 42. The audio is stored once and both instruments play it.
+- **A reversed region.** `s1-rev` covers the same frames as `s1` and sets `reverse`, so it plays the snare backwards, rising into the hit. It needs no second copy of the audio. Both instruments map it, on keys 44 and 37.
+- **Voice limits.** `break` uses `maxVoices` 1, so each slice cuts the one before it, as a sliced break does in a tracker. `kit` uses 0, so hits ring over each other.
+- **Tempo.** `referenceTempo` records the tempo the break was played at. It has no effect on the slices, which play at their recorded speed, and serves as the export tempo and as the tempo for any modulator in beats.
+
+Exported to XI, `break` fits in one file, since its 9 regions are within the limit of 16. Each slice is mapped to a single key, so the unpitched slices are exact. The one-shot slices are lowered to samples with no sustain point and no fadeout, which play to their end. `s1-rev` is written as a separate sample with its audio reversed. For `kit`, the voice limit of 0 is dropped as well.
+
+### A.3 Single-cycle waveform
+
+`examples/saw-cycle/saw-cycle.osif.flac` holds one cycle of a band-limited sawtooth, 600 frames long at 44.1 kHz, played as a simple synthesiser.
+
+```json
+{
+  "format": "OSIF",
+  "version": "0.1.0",
+  "audio": {
+    "sampleRate": 44100,
+    "channels": 1,
+    "bitsPerSample": 16,
+    "frames": 600,
+    "md5": "5a763ef630a7f087a9045905b477a5fe"
+  },
+  "regions": [
+    {
+      "id": "saw",
+      "name": "Sawtooth, 32 harmonics, 600 frames",
+      "start": 0,
+      "end": 600,
+      "root": { "hz": 73.5 },
+      "loop": { "start": 0, "end": 600 }
+    }
+  ],
+  "instruments": [
+    {
+      "id": "saw",
+      "name": "Cycle Saw",
+      "keymap": [{ "keys": [0, 127], "region": "saw" }],
+      "voice": { "maxVoices": 1 },
+      "modulators": [
+        {
+          "id": "amp",
+          "type": "adsr",
+          "target": "volume",
+          "amount": 1,
+          "attack": { "seconds": 0.01 },
+          "decay": { "seconds": 0.3 },
+          "sustain": 0.7,
+          "release": { "seconds": 0.25 }
+        },
+        {
+          "id": "vib",
+          "type": "lfo",
+          "target": "pitch",
+          "amount": 15,
+          "shape": "triangle",
+          "rate": { "hz": 5.5 },
+          "fadeIn": { "seconds": 0.3 }
+        }
+      ]
+    }
+  ],
+  "meta": { "name": "Cycle Saw", "license": "CC0-1.0", "tags": ["single-cycle", "example"] }
+}
+```
+
+- **Root frequency.** A region that holds exactly one cycle of a waveform sounds at the sample rate divided by the cycle length: 44,100 / 600 = 73.5 Hz. The root is written in Hz because 73.5 Hz falls between keys. The nearest key, 38, is 73.42 Hz, and the `key` form would need `cents` of about 1.975.
+- **Loop.** The loop covers the whole region, from 0 to 600, so the voice repeats the cycle for as long as it lasts. The waveform was generated as an exact period, so its last frame leads into its first without a seam.
+- **Length.** Any cycle length works, and the root follows from it. A cycle of 2,048 frames at 44.1 kHz has a root of 21.533203125 Hz, and one of 256 frames at 48 kHz a root of 187.5 Hz.
+- **Ending the voice.** The loop never ends, so something else must end the voice. Here `amp`, an ADSR on volume, has a release stage, and the voice ends when the release reaches zero. Without a release stage or `fadeout`, the voice would end at note-off (section 7).
+- **Several cycles in one file.** A collection of waveforms is stored as consecutive regions, each with its own loop, and each instrument maps the one it plays. Scanning between waveforms during a note is deferred to a later version (section 12).
+
+How a player resamples a short cycle to other pitches, and how much aliasing it allows, is implementation-defined (section 1). This instrument uses only core features, so it exports to XI with its region, loop, ADSR and vibrato, the ADSR baked into the volume envelope and the vibrato lowered to auto-vibrato.

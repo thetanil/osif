@@ -3,6 +3,17 @@ Open Sound Instrument Format (OSIF)
 
 The specification is [open_sound_instrument_format_osif_draft_spec_v0.1.md](open_sound_instrument_format_osif_draft_spec_v0.1.md), and the JSON Schema for its document model is in [schema/](schema/).
 
+## Examples
+
+Each folder in [examples/](examples/) holds an OSIF file, its document as JSON, and a notes file for the renderer. Appendix A of the specification walks through the first three.
+
+| Example | Shows |
+| --- | --- |
+| [glass-keys](examples/glass-keys/) | A complete document: two looped notes with every top-level field (A.1) |
+| [break](examples/break/) | A drum break sliced one region per key, a second instrument sharing the slices, and a reversed slice (A.2) |
+| [saw-cycle](examples/saw-cycle/) | A single-cycle waveform with its root at sample rate divided by cycle length (A.3) |
+| [tone](examples/tone/) | A test tone used by the renderer's tests |
+
 ## Reference renderer
 
 This repository holds the Go reference renderer of section 11. It reads an OSIF file (a native FLAC stream with the document in an `OSIF` application block), checks it as a conforming reader, plays a list of notes on one instrument, and writes a WAV file. Its audio is informative; the control values it can write with `-trace` are the values section 11 makes normative.

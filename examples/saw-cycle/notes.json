@@ -1,0 +1,62 @@
+[
+ {
+  "key": 36,
+  "start": {
+   "beats": [
+    0,
+    1
+   ]
+  },
+  "duration": {
+   "beats": [
+    1,
+    1
+   ]
+  }
+ },
+ {
+  "key": 43,
+  "start": {
+   "beats": [
+    1,
+    1
+   ]
+  },
+  "duration": {
+   "beats": [
+    1,
+    1
+   ]
+  }
+ },
+ {
+  "key": 48,
+  "start": {
+   "beats": [
+    2,
+    1
+   ]
+  },
+  "duration": {
+   "beats": [
+    1,
+    1
+   ]
+  }
+ },
+ {
+  "key": 46,
+  "start": {
+   "beats": [
+    3,
+    1
+   ]
+  },
+  "duration": {
+   "beats": [
+    2,
+    1
+   ]
+  }
+ }
+]
