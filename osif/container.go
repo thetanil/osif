@@ -15,13 +15,14 @@ import (
 
 	"github.com/mewkiz/flac"
 	"github.com/mewkiz/flac/meta"
+	"github.com/thetanil/osif/docrules"
 )
 
 // AppID is the FLAC application ID "OSIF" (0x4F534946).
 const AppID uint32 = 0x4F534946
 
 // MaxDocumentSize is the capacity of one FLAC metadata block less the ID.
-const MaxDocumentSize = 16777211
+const MaxDocumentSize = docrules.MaxDocumentSize
 
 // SupportedMajor is the major version of the specification this reader implements.
 const SupportedMajor = 0
@@ -88,14 +89,20 @@ func Read(r io.Reader) (*File, error) {
 		return nil, err
 	}
 	f.Doc = doc
-	if err := checkIntegrity(doc, f); err != nil {
+	// The audio object must match STREAMINFO, or its frame positions are
+	// invalid; docrules compares them along with the other document rules.
+	si := &docrules.StreamInfo{
+		SampleRate:    f.SampleRate,
+		Channels:      f.Channels,
+		BitsPerSample: f.BitsPerSample,
+		Frames:        uint64(f.Frames),
+		MD5:           hex.EncodeToString(f.MD5[:]),
+	}
+	if err := validate(doc, si); err != nil {
 		return nil, err
 	}
 
 	if err := decodeAudio(stream, f); err != nil {
-		return nil, err
-	}
-	if err := Validate(doc); err != nil {
 		return nil, err
 	}
 	return f, nil
@@ -177,30 +184,6 @@ func majorVersion(v string) (int, error) {
 		return 0, fmt.Errorf("version %q is not a semantic version", v)
 	}
 	return m, nil
-}
-
-func checkIntegrity(doc *Document, f *File) error {
-	a := doc.Audio
-	var errs []string
-	if a.SampleRate != f.SampleRate {
-		errs = append(errs, fmt.Sprintf("sampleRate %d, STREAMINFO %d", a.SampleRate, f.SampleRate))
-	}
-	if int(a.Channels) != f.Channels {
-		errs = append(errs, fmt.Sprintf("channels %d, STREAMINFO %d", a.Channels, f.Channels))
-	}
-	if int(a.BitsPerSample) != f.BitsPerSample {
-		errs = append(errs, fmt.Sprintf("bitsPerSample %d, STREAMINFO %d", a.BitsPerSample, f.BitsPerSample))
-	}
-	if int64(a.Frames) != f.Frames {
-		errs = append(errs, fmt.Sprintf("frames %d, STREAMINFO %d", a.Frames, f.Frames))
-	}
-	if !strings.EqualFold(a.MD5, hex.EncodeToString(f.MD5[:])) {
-		errs = append(errs, fmt.Sprintf("md5 %s, STREAMINFO %x", a.MD5, f.MD5))
-	}
-	if len(errs) > 0 {
-		return fmt.Errorf("audio does not match the document, so its frame positions are invalid: %s", strings.Join(errs, "; "))
-	}
-	return nil
 }
 
 func decodeAudio(stream *flac.Stream, f *File) error {

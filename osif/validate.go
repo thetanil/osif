@@ -1,11 +1,14 @@
 package osif
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
 	"regexp"
 	"strings"
+
+	"github.com/thetanil/osif/docrules"
 )
 
 var idPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
@@ -43,28 +46,37 @@ func (v *validator) addf(path, format string, args ...any) {
 }
 
 // Validate checks the MUST rules of sections 4 to 9 that a renderer depends on.
-// It does not check the integrity fields, which need the audio (see Read).
+// Any problem rejects the whole document. It does not compare the audio object
+// with STREAMINFO, which needs the file (Read does that).
+//
+// The checks come in two parts. The rules that compare values across objects
+// or within arrays (unique ids, references, bounds, keymap overlaps, point
+// order and indices, tuning keys, meta) are those of package docrules, run on
+// the document as this reader decoded it. Validate adds the checks a renderer
+// needs that docrules leaves to the JSON Schema, since the reader does not run
+// the schema: id grammar, ranges, enumerations and required fields.
 func Validate(doc *Document) error {
+	return validate(doc, nil)
+}
+
+// validate runs both parts. docrules sees the document re-encoded from doc,
+// not the stored bytes, so that it checks exactly the values the renderer
+// will use.
+func validate(doc *Document, si *docrules.StreamInfo) error {
 	v := &validator{}
-	regionIDs := map[string]bool{}
 	for i := range doc.Regions {
-		r := &doc.Regions[i]
-		p := fmt.Sprintf("/regions/%d", i)
-		v.region(p, r, doc.Audio.Frames)
-		if regionIDs[r.ID] {
-			v.addf(p+"/id", "duplicate region id %q", r.ID)
-		}
-		regionIDs[r.ID] = true
+		v.region(fmt.Sprintf("/regions/%d", i), &doc.Regions[i])
 	}
-	instIDs := map[string]bool{}
 	for i := range doc.Instruments {
-		in := &doc.Instruments[i]
-		p := fmt.Sprintf("/instruments/%d", i)
-		v.instrument(p, in, regionIDs)
-		if instIDs[in.ID] {
-			v.addf(p+"/id", "duplicate instrument id %q", in.ID)
+		v.instrument(fmt.Sprintf("/instruments/%d", i), &doc.Instruments[i])
+	}
+	raw, err := json.Marshal(doc)
+	if err != nil {
+		v.addf("", "cannot encode the document for checking: %v", err)
+	} else {
+		for _, p := range docrules.Check(raw, docrules.Options{StreamInfo: si}) {
+			v.problems = append(v.problems, p.String())
 		}
-		instIDs[in.ID] = true
 	}
 	if len(v.problems) > 0 {
 		return &ValidationError{Problems: v.problems}
@@ -78,16 +90,10 @@ func (v *validator) id(path, id string) {
 	}
 }
 
-func (v *validator) region(p string, r *Region, frames uint64) {
+func (v *validator) region(p string, r *Region) {
 	v.id(p+"/id", r.ID)
 	if r.Start < 0 {
 		v.addf(p+"/start", "must be non-negative")
-	}
-	if r.End <= r.Start {
-		v.addf(p+"/end", "must be greater than start")
-	}
-	if uint64(max(r.End, 0)) > frames {
-		v.addf(p+"/end", "must be at most audio.frames (%d)", frames)
 	}
 	if r.Gain != nil && (*r.Gain < 0 || !finite(*r.Gain)) {
 		v.addf(p+"/gain", "must be 0 or greater")
@@ -105,13 +111,12 @@ func (v *validator) region(p string, r *Region, frames uint64) {
 			v.addf(p+"/root/key", "must be 0 to 127")
 		}
 	}
-	length := r.Length()
 	for name, l := range map[string]*Loop{"loop": r.Loop, "sustainLoop": r.SustainLoop} {
 		if l == nil {
 			continue
 		}
-		if !(0 <= l.Start && l.Start < l.End && l.End <= length) {
-			v.addf(p+"/"+name, "0 <= start < end <= region length (%d) must hold", length)
+		if l.Start < 0 {
+			v.addf(p+"/"+name+"/start", "must be non-negative")
 		}
 		if !loopModes[l.Mode] {
 			v.addf(p+"/"+name+"/mode", "must be forward or pingpong")
@@ -122,7 +127,7 @@ func (v *validator) region(p string, r *Region, frames uint64) {
 	}
 }
 
-func (v *validator) instrument(p string, in *Instrument, regionIDs map[string]bool) {
+func (v *validator) instrument(p string, in *Instrument) {
 	v.id(p+"/id", in.ID)
 	if in.ShortName != "" {
 		if len(in.ShortName) > 12 {
@@ -144,23 +149,11 @@ func (v *validator) instrument(p string, in *Instrument, regionIDs map[string]bo
 	if in.Keymap == nil {
 		v.addf(p+"/keymap", "is required")
 	}
-	var used [128]bool
 	for i, e := range in.Keymap {
-		kp := fmt.Sprintf("%s/keymap/%d", p, i)
-		lo, hi := e.Keys[0], e.Keys[1]
-		if !(0 <= lo && lo <= hi && hi <= 127) {
-			v.addf(kp+"/keys", "0 <= low <= high <= 127 must hold")
-			continue
-		}
-		for k := lo; k <= hi; k++ {
-			if used[k] {
-				v.addf(kp+"/keys", "key %d is already mapped; ranges must not overlap", k)
-				break
+		for j, k := range e.Keys {
+			if k < 0 || k > 127 {
+				v.addf(fmt.Sprintf("%s/keymap/%d/keys/%d", p, i, j), "must be 0 to 127")
 			}
-			used[k] = true
-		}
-		if !regionIDs[e.Region] {
-			v.addf(kp+"/region", "unknown region %q", e.Region)
 		}
 	}
 	if in.Voice != nil {
@@ -174,20 +167,12 @@ func (v *validator) instrument(p string, in *Instrument, regionIDs map[string]bo
 	if in.ReferenceTempo != nil && (in.ReferenceTempo.BPM <= 0 || !finite(in.ReferenceTempo.BPM)) {
 		v.addf(p+"/referenceTempo/bpm", "must be positive")
 	}
-	ids := map[string]int{}
 	for i := range in.Modulators {
-		m := &in.Modulators[i]
-		if _, dup := ids[m.ID]; dup {
-			v.addf(fmt.Sprintf("%s/modulators/%d/id", p, i), "duplicate modulator id %q", m.ID)
-		}
-		ids[m.ID] = i
-	}
-	for i := range in.Modulators {
-		v.modulator(fmt.Sprintf("%s/modulators/%d", p, i), &in.Modulators[i], in.Modulators, ids)
+		v.modulator(fmt.Sprintf("%s/modulators/%d", p, i), &in.Modulators[i])
 	}
 }
 
-func (v *validator) modulator(p string, m *Modulator, all []Modulator, ids map[string]int) {
+func (v *validator) modulator(p string, m *Modulator) {
 	v.id(p+"/id", m.ID)
 	if !modTypes[m.Type] {
 		v.addf(p+"/type", "unknown modulator type %q", m.Type)
@@ -196,16 +181,8 @@ func (v *validator) modulator(p string, m *Modulator, all []Modulator, ids map[s
 	if !modTargets[m.Target] {
 		v.addf(p+"/target", "unknown target %q", m.Target)
 	}
-	if strings.HasPrefix(m.Target, "mod.") {
-		j, ok := ids[m.Of]
-		switch {
-		case !ok:
-			v.addf(p+"/of", "must name a modulator of the same instrument")
-		case strings.HasPrefix(all[j].Target, "mod."):
-			v.addf(p+"/of", "the modulator named in of must not itself have a mod.* target")
-		case m.Target == "mod.rate" && (all[j].Type == "tracking" || all[j].Type == "random"):
-			v.addf(p+"/of", "mod.rate must not be applied to a tracking or random modulator")
-		}
+	if strings.HasPrefix(m.Target, "mod.") && m.Of == "" {
+		v.addf(p+"/of", "is required for a %s target", m.Target)
 	}
 	switch m.Type {
 	case "points":
@@ -236,46 +213,30 @@ func (v *validator) modulator(p string, m *Modulator, all []Modulator, ids map[s
 	}
 }
 
+// points checks the shape of a point envelope. Time order and the range of the
+// sustain and loop indices are docrules checks.
 func (v *validator) points(p string, m *Modulator) {
-	n := len(m.Points)
-	if n == 0 {
+	if len(m.Points) == 0 {
 		v.addf(p+"/points", "must hold at least one point")
 		return
 	}
 	beats := m.Points[0].Time.Beats != nil
-	prev := -1.0
 	for i, pt := range m.Points {
 		if (pt.Time.Beats != nil) != beats {
 			v.addf(fmt.Sprintf("%s/points/%d/time", p, i), "all points must use the same time unit")
 		}
-		// Comparing at an arbitrary tempo preserves order within one unit.
-		t := pt.Time.Sec(60)
-		if i == 0 && t != 0 {
-			v.addf(p+"/points/0/time", "the first point's time must be zero")
-		}
-		if i > 0 && t <= prev {
-			v.addf(fmt.Sprintf("%s/points/%d/time", p, i), "times must increase strictly")
-		}
-		prev = t
 	}
-	inRange := func(i int) bool { return i >= 0 && i < n }
+	if m.Points[0].Time.Sec(60) != 0 {
+		v.addf(p+"/points/0/time", "the first point's time must be zero")
+	}
 	if s := m.Sustain; s != nil {
 		switch {
 		case s.Pair != nil:
-			if !inRange(s.Pair[0]) || !inRange(s.Pair[1]) || s.Pair[0] > s.Pair[1] {
+			if s.Pair[0] > s.Pair[1] {
 				v.addf(p+"/sustain", "sustain pair must be point indices [i, j] with i <= j")
 			}
-		case s.Index != nil:
-			if !inRange(*s.Index) {
-				v.addf(p+"/sustain", "sustain index out of range")
-			}
-		default:
+		case s.Index == nil:
 			v.addf(p+"/sustain", "must be a point index or a pair of indices")
-		}
-	}
-	if l := m.Loop; l != nil {
-		if !inRange(l[0]) || !inRange(l[1]) || l[0] >= l[1] {
-			v.addf(p+"/loop", "loop must be point indices [i, j] with i < j")
 		}
 	}
 }
