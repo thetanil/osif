@@ -184,17 +184,20 @@ The document is one JSON object holding the audio description, the regions and t
 
 **Invalid documents**
 
-Writers MUST produce valid documents. A reader handles a document that breaks a rule of this specification by the scope of the error, and never repairs a value silently, for example by clamping it.
+Writers MUST produce valid documents. A reader that finds a document breaking a rule of this specification rejects the whole file, and never repairs a value silently, for example by clamping it.
 
 | Error | Effect |
 | --- | --- |
 | The JSON does not parse, `format` is not `OSIF`, the major version is unknown, the integrity check fails, region ids repeat, or the file has more than one `OSIF` block | The reader MUST reject the file. |
-| A region breaks a rule, such as a loop outside the region | The region is unusable. The reader MUST skip every instrument that maps it. |
-| An instrument breaks a rule, such as overlapping key ranges or an `of` that names no modulator | The reader MUST skip the instrument. |
+| A region breaks a rule, such as a loop outside the region | The reader MUST reject the file, even when no instrument maps that region. |
+| An instrument breaks a rule, such as overlapping key ranges or an `of` that names no modulator | The reader MUST reject the file. |
 | `annotations` or `meta` break a rule | The reader MUST ignore that object. Playback is unaffected. |
 
-- A reader SHOULD report each file, region and instrument it rejected or skipped.
-- An exporter MUST NOT export an instrument that is invalid or that a reader would skip.
+- A reader MUST NOT load part of a rejected file, such as the instruments that are themselves valid.
+- A reader SHOULD report why it rejected a file, naming each region and instrument at fault.
+- An exporter MUST NOT export from a file that a reader would reject.
+- Rejecting the whole file is the rule for version 0.1. A later version may let readers skip only the affected instruments (section 12).
+- Skipping an instrument whose `requires` lists an extension the reader does not implement is not an error, and the rest of the file loads (Extensions, below).
 
 **Size limits**
 
@@ -823,9 +826,27 @@ Impulse Tracker has a random panning variation field, but does not implement it,
 - A baked envelope carries every modulator of its target. Every envelope, every `retrigger` or `once` LFO and every complex modulator is combined into one point envelope.
 - The exporter does not divide them between an envelope and the target format’s own LFO. The one exception is pitch on XI, which has no pitch envelope and so uses auto-vibrato.
 - Baking evaluates the combined value once per tick from note-on, for a held voice. This gives one candidate point per tick.
-- The held part of the bake ends at the first tick where every envelope of the target has finished or reached its sustain. If any envelope sustains, that tick is the baked envelope’s sustain point.
-- The bake then continues with the release: the modulators are evaluated for a note-off at that tick, until every envelope has finished.
+- The held part of the bake ends at the first tick at or after the settle time of every modulator that is baked into the target, including the members of its complex modulators. The settle times are given in the table below.
+- If any envelope of the target holds at a sustain, the tick that ends the held part is the baked envelope’s sustain point. Otherwise the baked envelope has no sustain point.
+- The bake then continues with the release: the modulators are evaluated for a note-off at that tick, until the first tick at or after which every envelope has finished. When the target has no envelope, or none that responds to note-off, the release adds no points and the bake ends with the held part.
 - An LFO’s motion up to the end of the bake is part of the baked envelope. Its motion after that cannot be represented and is dropped. Baking never creates a loop.
+
+Settle time of each modulator, measured from note-on for a held voice:
+
+| Modulator | Settle time |
+| --- | --- |
+| `points` with `sustain` | The time of the sustain point, or of the first point of a sustain loop. The envelope holds at a sustain. |
+| `points` with `loop` and no `sustain` | The time of the second point of the loop, the first time it is reached. |
+| `points` with neither | The time of the last point. |
+| `ahd` | The sum of `attack`, `hold` and `decay`. |
+| `adsr` | The sum of `attack` and `decay`. The envelope holds at a sustain. |
+| `lfo` with `once` | The end of its single cycle. |
+| `lfo` with `retrigger` | The end of the first whole cycle that ends at or after the end of `fadeIn`. With no `fadeIn`, the end of the first cycle. |
+| `tracking`, `random` | Note-on, because the value is constant. |
+
+- A cycle ends when the phase has advanced by 1 from where it started. Durations and cycle lengths are measured after any `mod.rate` modulation, which is part of the evaluation.
+- An envelope has finished when an `ahd` has reached the end of `decay`, an `adsr` the end of `release`, and a `points` envelope its last point. A `points` envelope with a `loop` counts as finished when it first reaches the second point of the loop after note-off.
+- For example, a pitch target on ITI with a single `retrigger` LFO at 5 Hz and no `fadeIn` bakes one cycle, 0.2 seconds, and then holds the value at the end of the cycle. With a `fadeIn` of 0.5 seconds, it bakes three cycles, to 0.6 seconds.
 - Loops come only from point envelopes. When a target has a single modulator and it is a point envelope, its `sustain` and `loop` markers are written to the target format’s envelope unchanged.
 - When a target has more than one modulator, `loop` markers are dropped, and a sustain loop is treated as a sustain at its first point.
 - The bake stops at the profile’s largest envelope tick. A candidate at that tick is the last point, and the rest of the envelope is dropped. The export report lists the target as lowered, with the detail `truncated`.
@@ -903,7 +924,7 @@ These were settled on 20 December 2026 and are written into the sections named.
 - [x] `ahd` and `adsr` on volume and pan are core. LFOs on volume and pan are at the feature level (section 1).
 - [x] Velocity scales volume by default, through `voice.velocityAmount` (section 7).
 - [x] Tempo fallback: `referenceTempo`, then 125 BPM, for both playback and export (sections 6 and 10.3).
-- [x] Invalid documents: file-level errors reject the file, and region and instrument errors skip the affected instruments (section 4).
+- [x] Invalid documents: any error in the file, its regions or its instruments rejects the whole file for now. Errors in `annotations` and `meta` only cause that object to be ignored (section 4).
 - [x] Size limits: minimums every reader accepts, not hard caps (section 4).
 - [x] `meta` fields: seven optional fields, with `license` as an SPDX expression (section 4).
 
@@ -930,6 +951,7 @@ These needed no decision, only text, and were written on 20 December 2026.
 - [ ] Feature level markers: mark every field in sections 5 to 9 as core or feature level, and define how a file declares the feature level it needs.
 - [ ] Features above the core in the reference renderer.
 - [ ] Wavetable scanning and granular playback, as a separate optional specification. It needs a modulation target that moves the loop through the audio.
+- [ ] Partial loading: let a reader skip only the regions and instruments that break a rule and load the rest of the file, instead of rejecting it whole (section 4).
 - [ ] Doppler panning: pan movement combined with the pitch shift of a moving sound source.
 
 **To verify against the target formats**
