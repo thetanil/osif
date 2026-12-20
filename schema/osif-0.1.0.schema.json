@@ -184,13 +184,29 @@
       "propertyNames": { "$ref": "#/$defs/reverseDomainName" }
     },
     "meta": {
-      "description": "Author, licence and tags. These fields are not yet fully defined (section 12), so other keys are allowed.",
+      "description": "Describes the library as a whole. Every field is optional and none affects playback (section 4).",
       "type": "object",
       "properties": {
+        "name": { "type": "string" },
         "author": { "type": "string" },
-        "license": { "type": "string" },
-        "tags": { "type": "array", "items": { "type": "string" } }
-      }
+        "license": {
+          "description": "An SPDX license expression, such as CC-BY-4.0, or LicenseRef- followed by a name. The expression grammar is not checked here.",
+          "type": "string",
+          "minLength": 1
+        },
+        "copyright": { "type": "string" },
+        "url": { "type": "string", "format": "uri" },
+        "description": { "type": "string" },
+        "tags": {
+          "type": "array",
+          "items": {
+            "description": "A keyword of 1 to 32 lowercase characters. Only ASCII capitals are rejected here.",
+            "type": "string",
+            "pattern": "^[^A-Z]{1,32}$"
+          }
+        }
+      },
+      "additionalProperties": false
     },
 
     "loop": {
@@ -230,6 +246,7 @@
         "start": { "$ref": "#/$defs/frame" },
         "end": { "type": "integer", "minimum": 1 },
         "gain": { "type": "number", "minimum": 0, "default": 1 },
+        "pan": { "$ref": "#/$defs/bipolar", "default": 0 },
         "pitched": { "type": "boolean", "default": true },
         "oneShot": { "type": "boolean", "default": false },
         "reverse": { "type": "boolean", "default": false },
@@ -290,7 +307,8 @@
       "type": "object",
       "properties": {
         "maxVoices": { "type": "integer", "minimum": 0, "default": 1 },
-        "fadeout": { "$ref": "#/$defs/timeValue" }
+        "fadeout": { "$ref": "#/$defs/timeValue" },
+        "velocityAmount": { "$ref": "#/$defs/unipolar", "default": 1 }
       },
       "additionalProperties": false
     },

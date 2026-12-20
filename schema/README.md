@@ -18,9 +18,11 @@ It also checks these rules that depend on other fields of the same object:
 
 ## Strictness
 
-The schema rejects fields it does not define, except inside `meta`, `annotations` values and `extensions`. This is for writers: a writer conforms when its documents validate (section 11), and a strict schema catches misspelt fields.
+The schema rejects fields it does not define, except inside `annotations` values and `extensions`. This is for writers: a writer conforms when its documents validate (section 11), and a strict schema catches misspelt fields.
 
-Readers follow different rules. Section 4 says a reader MUST ignore fields it does not know within a major version, so a reader should not reject a document from a later minor version just because it fails this schema.
+Readers follow different rules. Section 4 says a reader MUST ignore fields it does not know within a major version, so a reader should not reject a document from a later minor version just because it fails this schema. A reader also scopes each error as section 4 sets out: some errors reject the file, while an error in a region or instrument only skips the instruments it affects, and an error in `annotations` or `meta` only means that object is ignored. A schema failure tells you a document is invalid, not which of these applies.
+
+The size limits of section 4 (regions, instruments, modulators, points) are minimums a reader must accept, not caps, so the schema does not enforce them. It does enforce the hard limits of 128 keymap entries and 128 tuning entries.
 
 ## Rules the schema cannot check
 
@@ -36,6 +38,9 @@ JSON Schema cannot compare values across objects or within arrays, so a writer o
 - Each key appears at most once in `tuning.frequencies`.
 - Point envelope times increase strictly.
 - `sustain` and `loop` indices lie within `points`, and a `loop` pair has `i < j`.
+- `meta.license` is a valid SPDX license expression. The schema only requires a non-empty string.
+- `meta.tags` entries are lowercase. The schema rejects only ASCII capitals.
+- `meta.url` is a URI. The schema marks it with `format: uri`, which most validators don't enforce by default.
 - Every key in `requires` is a key the reader implements (a reader rule, not a document rule).
 - The `audio` fields match the FLAC STREAMINFO block (section 3).
 
