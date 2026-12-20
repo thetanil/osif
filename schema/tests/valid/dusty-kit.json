@@ -26,7 +26,7 @@
       }
     },
     { "id": "kick-rev", "start": 0, "end": 22050, "reverse": true, "oneShot": true },
-    { "id": "snare", "start": 22050, "end": 44100, "gain": 1.4, "oneShot": true },
+    { "id": "snare", "start": 22050, "end": 44100, "gain": 1.4, "pan": -0.3, "oneShot": true },
     {
       "id": "pad",
       "name": "Warm pad C3",
@@ -79,7 +79,7 @@
           { "key": 61, "hz": 273.07 }
         ]
       },
-      "voice": { "maxVoices": 0, "fadeout": { "seconds": 0.5 } },
+      "voice": { "maxVoices": 0, "fadeout": { "seconds": 0.5 }, "velocityAmount": 0.25 },
       "filter": { "mode": "lowpass", "cutoff": { "hz": 1800 }, "resonance": 0.35, "slope": 24 },
       "modulators": [
         { "id": "amp", "type": "adsr", "target": "volume", "amount": 1.0,
@@ -120,6 +120,14 @@
   "annotations": {
     "org.example.labels": { "beats": [0, 11025, 22050] }
   },
-  "meta": { "author": "Example", "license": "CC0-1.0", "tags": ["drums", "pad"] },
+  "meta": {
+    "name": "Dusty Kit",
+    "author": "Example",
+    "license": "CC0-1.0 OR LicenseRef-Example",
+    "copyright": "2026 Example",
+    "url": "https://example.org/dusty-kit",
+    "description": "A drum kit and a pad.",
+    "tags": ["drums", "pad", "lo-fi", "808"]
+  },
   "extensions": { "org.example.library": { "series": 1 } }
 }
