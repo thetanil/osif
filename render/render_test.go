@@ -301,13 +301,17 @@ func TestPitchLFO(t *testing.T) {
 	  {"id":"rnd","type":"random","target":"pan","amount":1,"out":[-1,1]}]`
 	f := rampFile(t, 2000, doc(`{"id":"r","start":0,"end":2000}`, "1", mods))
 	res := render(t, f, []Note{note(0, 0.35), note(0.5, 0.1)}, Options{TraceRate: 100})
-	if len(res.Ignored) != 2 || !strings.Contains(res.Ignored[0].Path, "/modulators/2") || !strings.Contains(res.Ignored[1].Path, "/modulators/3") {
+	if len(res.Ignored) != 0 {
 		t.Fatalf("ignored: %+v", res.Ignored)
 	}
 	for vi, v := range res.Trace.Voices {
+		// The random modulator is modulator 3, on pan, and takes the first
+		// output of its own generator.
+		near(t, fmt.Sprintf("voice %d random pan", vi), v.Points[0].Pan, -1+2*rng.New(42, uint32(vi+1), 3).Float())
 		// The random LFO is modulator 1; its generator uses the note index.
 		g := rng.New(42, uint32(vi+1), 1)
 		for cycle := 0; cycle < 3; cycle++ {
+			// The sine LFO is at phase 0.5, so it adds 0.
 			want := 100 * (2*g.Float() - 1)
 			if vi == 1 && cycle > 0 {
 				break
@@ -338,21 +342,6 @@ func TestOnceAndFreeLFO(t *testing.T) {
 	// Both voices follow the transport, so the second starts mid-cycle.
 	if a, b := res.Trace.Voices[0].Points[1].Pitch, res.Trace.Voices[1].Points[0].Pitch; a != b || a != -0.5 {
 		t.Fatalf("free LFO: %v vs %v", a, b)
-	}
-}
-
-func TestIgnoredFeatures(t *testing.T) {
-	f := rampFile(t, 100, `{"regions":[{"id":"r","start":0,"end":100,"sustainLoop":{"start":0,"end":10}}],
-		"instruments":[{"id":"i","keymap":[{"keys":[0,127],"region":"r"}],
-		"tuning":{"referenceHz":432},"filter":{"mode":"lowpass","cutoff":{"hz":1000}}}]}`)
-	res := render(t, f, []Note{note(0, 0.01)}, Options{})
-	var paths []string
-	for _, ig := range res.Ignored {
-		paths = append(paths, ig.Path)
-	}
-	want := "/instruments/0/tuning /instruments/0/filter /regions/0/sustainLoop"
-	if strings.Join(paths, " ") != want {
-		t.Fatalf("ignored %v, want %s", paths, want)
 	}
 }
 
@@ -472,8 +461,7 @@ func TestEnvelopeOnPan(t *testing.T) {
 	f := rampFile(t, 2000, `{"regions":[{"id":"r","start":0,"end":2000,"pan":0.2}],
 		"instruments":[{"id":"i","keymap":[{"keys":[0,127],"region":"r"}],"voice":{"fadeout":{"seconds":0.1}}`+mods+`}]}`)
 	res := render(t, f, []Note{note(0, 0.5)}, Options{TraceRate: 100})
-	// Envelopes on pitch are above the core.
-	if len(res.Ignored) != 1 || res.Ignored[0].Path != "/instruments/0/modulators/1" {
+	if len(res.Ignored) != 0 {
 		t.Fatalf("ignored: %+v", res.Ignored)
 	}
 	v := res.Trace.Voices[0]
@@ -481,5 +469,5 @@ func TestEnvelopeOnPan(t *testing.T) {
 	near(t, "pan at 0.05", traceAt(v, 0.05).Pan, -0.05)
 	near(t, "pan at 0.3", traceAt(v, 0.3).Pan, -0.3)
 	near(t, "pan after release", traceAt(v, 0.55).Pan, 0.2)
-	near(t, "pitch", traceAt(v, 0.3).Pitch, 0)
+	near(t, "pitch", traceAt(v, 0.3).Pitch, 70)
 }

@@ -346,5 +346,240 @@
       {"key": 69, "start": {"beats": [19, 2]}, "duration": {"beats": [1, 4]}},
       {"key": 64, "start": {"beats": [39, 4]}, "duration": {"beats": [1, 4]}}
     ]
+  },
+  {
+    "name": "filter-lowpass",
+    "instrument": "filter-lowpass",
+    "title": "Low-pass filter, 12 dB",
+    "listen": "A bright sawtooth through a gentle 12 dB low-pass at 700 Hz with some resonance. The low notes keep their body and the buzz on top is softened.",
+    "notes": [
+      {"key": 45, "start": {"beats": [0, 1]}, "duration": {"beats": [1, 2]}},
+      {"key": 48, "start": {"beats": [1, 2]}, "duration": {"beats": [1, 2]}},
+      {"key": 52, "start": {"beats": [1, 1]}, "duration": {"beats": [1, 2]}},
+      {"key": 55, "start": {"beats": [3, 2]}, "duration": {"beats": [1, 2]}},
+      {"key": 57, "start": {"beats": [2, 1]}, "duration": {"beats": [1, 2]}},
+      {"key": 55, "start": {"beats": [5, 2]}, "duration": {"beats": [1, 2]}},
+      {"key": 52, "start": {"beats": [3, 1]}, "duration": {"beats": [1, 2]}},
+      {"key": 48, "start": {"beats": [7, 2]}, "duration": {"beats": [1, 2]}},
+      {"key": 45, "start": {"beats": [4, 1]}, "duration": {"beats": [2, 1]}}
+    ]
+  },
+  {
+    "name": "filter-highpass",
+    "instrument": "filter-highpass",
+    "title": "High-pass filter, 24 dB",
+    "listen": "The same sawtooth and notes through a steep 24 dB high-pass at 2.5 kHz. The fundamental and low harmonics are gone, leaving a thin, buzzy edge.",
+    "notes": [
+      {"key": 45, "start": {"beats": [0, 1]}, "duration": {"beats": [1, 2]}},
+      {"key": 48, "start": {"beats": [1, 2]}, "duration": {"beats": [1, 2]}},
+      {"key": 52, "start": {"beats": [1, 1]}, "duration": {"beats": [1, 2]}},
+      {"key": 55, "start": {"beats": [3, 2]}, "duration": {"beats": [1, 2]}},
+      {"key": 57, "start": {"beats": [2, 1]}, "duration": {"beats": [1, 2]}},
+      {"key": 55, "start": {"beats": [5, 2]}, "duration": {"beats": [1, 2]}},
+      {"key": 52, "start": {"beats": [3, 1]}, "duration": {"beats": [1, 2]}},
+      {"key": 48, "start": {"beats": [7, 2]}, "duration": {"beats": [1, 2]}},
+      {"key": 45, "start": {"beats": [4, 1]}, "duration": {"beats": [2, 1]}}
+    ]
+  },
+  {
+    "name": "filter-bandpass",
+    "instrument": "filter-bandpass",
+    "title": "Band-pass filter on noise, key tracking on cutoff",
+    "listen": "White noise through a narrow, resonant 24 dB band-pass. A tracking modulator on cutoff adds 100 cents per key, so the centre lands on each key's pitch and the noise whistles a tune.",
+    "notes": [
+      {"key": 69, "start": {"beats": [0, 1]}, "duration": {"beats": [1, 2]}},
+      {"key": 72, "start": {"beats": [1, 2]}, "duration": {"beats": [1, 2]}},
+      {"key": 76, "start": {"beats": [1, 1]}, "duration": {"beats": [1, 2]}},
+      {"key": 81, "start": {"beats": [3, 2]}, "duration": {"beats": [1, 2]}},
+      {"key": 79, "start": {"beats": [2, 1]}, "duration": {"beats": [1, 2]}},
+      {"key": 76, "start": {"beats": [5, 2]}, "duration": {"beats": [1, 2]}},
+      {"key": 72, "start": {"beats": [3, 1]}, "duration": {"beats": [1, 2]}},
+      {"key": 74, "start": {"beats": [7, 2]}, "duration": {"beats": [1, 2]}},
+      {"key": 69, "start": {"beats": [4, 1]}, "duration": {"beats": [2, 1]}}
+    ]
+  },
+  {
+    "name": "filter-notch",
+    "instrument": "filter-notch",
+    "title": "Notch filter, LFO on cutoff",
+    "listen": "White noise through a 24 dB notch whose centre a slow sine LFO sweeps between 250 Hz and 2 kHz. The moving gap in the spectrum gives a hollow, phaser-like whoosh.",
+    "notes": [
+      {"key": 60, "start": {"beats": [0, 1]}, "duration": {"beats": [10, 1]}}
+    ]
+  },
+  {
+    "name": "cutoff-envelope",
+    "instrument": "cutoff-envelope",
+    "title": "ADSR on cutoff",
+    "listen": "A resonant 24 dB low-pass at 150 Hz, opened by four octaves at every note-on by an ADSR on cutoff that decays to a low sustain. Each note starts with a bright, vocal 'wow' and settles dark.",
+    "notes": [
+      {"key": 33, "start": {"beats": [0, 1]}, "duration": {"beats": [3, 8]}},
+      {"key": 33, "start": {"beats": [1, 2]}, "duration": {"beats": [3, 8]}},
+      {"key": 45, "start": {"beats": [1, 1]}, "duration": {"beats": [3, 8]}},
+      {"key": 33, "start": {"beats": [3, 2]}, "duration": {"beats": [3, 8]}},
+      {"key": 36, "start": {"beats": [2, 1]}, "duration": {"beats": [3, 8]}},
+      {"key": 36, "start": {"beats": [5, 2]}, "duration": {"beats": [3, 8]}},
+      {"key": 48, "start": {"beats": [3, 1]}, "duration": {"beats": [3, 8]}},
+      {"key": 31, "start": {"beats": [7, 2]}, "duration": {"beats": [3, 8]}},
+      {"key": 33, "start": {"beats": [4, 1]}, "duration": {"beats": [3, 8]}},
+      {"key": 33, "start": {"beats": [9, 2]}, "duration": {"beats": [3, 8]}},
+      {"key": 45, "start": {"beats": [5, 1]}, "duration": {"beats": [3, 8]}},
+      {"key": 33, "start": {"beats": [11, 2]}, "duration": {"beats": [3, 8]}},
+      {"key": 40, "start": {"beats": [6, 1]}, "duration": {"beats": [3, 8]}},
+      {"key": 43, "start": {"beats": [13, 2]}, "duration": {"beats": [3, 8]}},
+      {"key": 45, "start": {"beats": [7, 1]}, "duration": {"beats": [3, 8]}},
+      {"key": 45, "start": {"beats": [15, 2]}, "duration": {"beats": [3, 8]}}
+    ]
+  },
+  {
+    "name": "resonance-sweep",
+    "instrument": "resonance-sweep",
+    "title": "Point envelope on resonance",
+    "listen": "One held note through a 12 dB low-pass at 900 Hz. A point envelope raises the resonance from none to full over four beats and back, so a peak at the cutoff grows into a ringing whistle and fades again.",
+    "notes": [
+      {"key": 45, "start": {"beats": [0, 1]}, "duration": {"beats": [8, 1]}}
+    ]
+  },
+  {
+    "name": "velocity-cutoff",
+    "instrument": "velocity-cutoff",
+    "title": "Tracking velocity on cutoff",
+    "listen": "The same note at rising velocities. Velocity does not change the level here (velocityAmount is 0); a tracking modulator turns it into up to four octaves of cutoff, so harder notes are brighter.",
+    "notes": [
+      {"key": 57, "start": {"beats": [0, 1]}, "duration": {"beats": [3, 8]}, "velocity": 0.1},
+      {"key": 57, "start": {"beats": [1, 2]}, "duration": {"beats": [3, 8]}, "velocity": 0.25},
+      {"key": 57, "start": {"beats": [1, 1]}, "duration": {"beats": [3, 8]}, "velocity": 0.4},
+      {"key": 57, "start": {"beats": [3, 2]}, "duration": {"beats": [3, 8]}, "velocity": 0.55},
+      {"key": 57, "start": {"beats": [2, 1]}, "duration": {"beats": [3, 8]}, "velocity": 0.7},
+      {"key": 57, "start": {"beats": [5, 2]}, "duration": {"beats": [3, 8]}, "velocity": 0.85},
+      {"key": 57, "start": {"beats": [3, 1]}, "duration": {"beats": [3, 8]}, "velocity": 1.0},
+      {"key": 57, "start": {"beats": [7, 2]}, "duration": {"beats": [3, 8]}, "velocity": 0.5},
+      {"key": 57, "start": {"beats": [4, 1]}, "duration": {"beats": [3, 8]}, "velocity": 0.1},
+      {"key": 57, "start": {"beats": [9, 2]}, "duration": {"beats": [3, 8]}, "velocity": 1.0}
+    ]
+  },
+  {
+    "name": "random-pan",
+    "instrument": "random-pan",
+    "title": "Random modulator on pan",
+    "listen": "Each pluck draws its own pan position from the seeded generator, so the notes land at different places across the stereo field. Played again, they land in the same places.",
+    "notes": [
+      {"key": 57, "start": {"beats": [0, 1]}, "duration": {"beats": [1, 4]}},
+      {"key": 60, "start": {"beats": [1, 4]}, "duration": {"beats": [1, 4]}},
+      {"key": 64, "start": {"beats": [1, 2]}, "duration": {"beats": [1, 4]}},
+      {"key": 69, "start": {"beats": [3, 4]}, "duration": {"beats": [1, 4]}},
+      {"key": 64, "start": {"beats": [1, 1]}, "duration": {"beats": [1, 4]}},
+      {"key": 60, "start": {"beats": [5, 4]}, "duration": {"beats": [1, 4]}},
+      {"key": 57, "start": {"beats": [3, 2]}, "duration": {"beats": [1, 4]}},
+      {"key": 60, "start": {"beats": [7, 4]}, "duration": {"beats": [1, 4]}},
+      {"key": 64, "start": {"beats": [2, 1]}, "duration": {"beats": [1, 4]}},
+      {"key": 69, "start": {"beats": [9, 4]}, "duration": {"beats": [1, 4]}},
+      {"key": 72, "start": {"beats": [5, 2]}, "duration": {"beats": [1, 4]}},
+      {"key": 69, "start": {"beats": [11, 4]}, "duration": {"beats": [1, 4]}},
+      {"key": 64, "start": {"beats": [3, 1]}, "duration": {"beats": [1, 4]}},
+      {"key": 60, "start": {"beats": [13, 4]}, "duration": {"beats": [1, 4]}},
+      {"key": 57, "start": {"beats": [7, 2]}, "duration": {"beats": [1, 4]}},
+      {"key": 52, "start": {"beats": [15, 4]}, "duration": {"beats": [1, 4]}}
+    ]
+  },
+  {
+    "name": "sustain-loop",
+    "instrument": "sustain-loop",
+    "title": "Region sustain loop",
+    "listen": "A bowed string with a sustain loop on its steady part. Held notes keep sounding for as long as the key is down; at note-off playback leaves the loop and plays the recorded decay. The short note is released in the attack and plays straight through.",
+    "notes": [
+      {"key": 57, "start": {"beats": [0, 1]}, "duration": {"beats": [6, 1]}},
+      {"key": 64, "start": {"beats": [8, 1]}, "duration": {"beats": [1, 4]}},
+      {"key": 60, "start": {"beats": [10, 1]}, "duration": {"beats": [3, 1]}}
+    ]
+  },
+  {
+    "name": "tuning-just",
+    "instrument": "tuning-just",
+    "title": "Tuning map, just intonation",
+    "listen": "Keys 60 to 72 are tuned to a just scale on C. The arpeggio and the chord at the end use pure thirds and fifths, which ring smoother, with less beating, than in equal temperament.",
+    "notes": [
+      {"key": 60, "start": {"beats": [0, 1]}, "duration": {"beats": [1, 2]}},
+      {"key": 64, "start": {"beats": [1, 2]}, "duration": {"beats": [1, 2]}},
+      {"key": 67, "start": {"beats": [1, 1]}, "duration": {"beats": [1, 2]}},
+      {"key": 72, "start": {"beats": [3, 2]}, "duration": {"beats": [1, 2]}},
+      {"key": 67, "start": {"beats": [2, 1]}, "duration": {"beats": [1, 2]}},
+      {"key": 64, "start": {"beats": [5, 2]}, "duration": {"beats": [1, 2]}},
+      {"key": 60, "start": {"beats": [3, 1]}, "duration": {"beats": [3, 1]}},
+      {"key": 64, "start": {"beats": [3, 1]}, "duration": {"beats": [3, 1]}},
+      {"key": 67, "start": {"beats": [3, 1]}, "duration": {"beats": [3, 1]}},
+      {"key": 72, "start": {"beats": [3, 1]}, "duration": {"beats": [3, 1]}}
+    ]
+  },
+  {
+    "name": "pitch-envelope",
+    "instrument": "pitch-envelope",
+    "title": "AHD on pitch",
+    "listen": "Every note starts an octave high and falls to its own pitch over 120 ms, an AHD envelope on pitch.",
+    "notes": [
+      {"key": 45, "start": {"beats": [0, 1]}, "duration": {"beats": [1, 2]}},
+      {"key": 52, "start": {"beats": [1, 2]}, "duration": {"beats": [1, 2]}},
+      {"key": 57, "start": {"beats": [1, 1]}, "duration": {"beats": [1, 2]}},
+      {"key": 52, "start": {"beats": [3, 2]}, "duration": {"beats": [1, 2]}},
+      {"key": 60, "start": {"beats": [2, 1]}, "duration": {"beats": [1, 2]}},
+      {"key": 57, "start": {"beats": [5, 2]}, "duration": {"beats": [1, 2]}},
+      {"key": 52, "start": {"beats": [3, 1]}, "duration": {"beats": [1, 2]}},
+      {"key": 45, "start": {"beats": [7, 2]}, "duration": {"beats": [1, 2]}}
+    ]
+  },
+  {
+    "name": "lfo-tremolo",
+    "instrument": "lfo-tremolo",
+    "title": "Sine LFO on volume",
+    "listen": "A tremolo: a 6 Hz sine LFO on volume at depth 0.7, faded in over half a second, so each note starts steady and begins to pulse.",
+    "notes": [
+      {"key": 57, "start": {"beats": [0, 1]}, "duration": {"beats": [2, 1]}},
+      {"key": 60, "start": {"beats": [2, 1]}, "duration": {"beats": [2, 1]}},
+      {"key": 64, "start": {"beats": [4, 1]}, "duration": {"beats": [2, 1]}}
+    ]
+  },
+  {
+    "name": "lfo-autopan",
+    "instrument": "lfo-autopan",
+    "title": "Triangle LFO on pan",
+    "listen": "One held note that moves smoothly from centre to right, across to left and back, once every two beats.",
+    "notes": [
+      {"key": 57, "start": {"beats": [0, 1]}, "duration": {"beats": [8, 1]}}
+    ]
+  },
+  {
+    "name": "velocity-vibrato",
+    "instrument": "velocity-vibrato",
+    "title": "Complex modulator: velocity on vibrato depth",
+    "listen": "A tracking modulator on mod.amount scales the vibrato's depth by velocity. Soft notes are steady and hard notes wobble by up to 60 cents; the level stays the same.",
+    "notes": [
+      {"key": 57, "start": {"beats": [0, 1]}, "duration": {"beats": [2, 1]}, "velocity": 0},
+      {"key": 57, "start": {"beats": [2, 1]}, "duration": {"beats": [2, 1]}, "velocity": 0.33},
+      {"key": 57, "start": {"beats": [4, 1]}, "duration": {"beats": [2, 1]}, "velocity": 0.66},
+      {"key": 57, "start": {"beats": [6, 1]}, "duration": {"beats": [2, 1]}, "velocity": 1}
+    ]
+  },
+  {
+    "name": "lfo-speedup",
+    "instrument": "lfo-speedup",
+    "title": "Complex modulator: envelope on LFO rate",
+    "listen": "A tremolo that starts at 2 Hz. A point envelope on mod.rate raises the rate factor from 1 to 6 over three seconds, so the pulsing speeds up to 12 Hz while the note is held.",
+    "notes": [
+      {"key": 57, "start": {"beats": [0, 1]}, "duration": {"beats": [8, 1]}}
+    ]
+  },
+  {
+    "name": "voice-limit-3",
+    "instrument": "voice-limit-3",
+    "title": "Voice limit of 3",
+    "listen": "Six held notes in turn on an instrument limited to three voices. The first three build a chord; each new note then cuts the oldest, so the chord moves up with no more than three notes sounding.",
+    "notes": [
+      {"key": 57, "start": {"beats": [0, 1]}, "duration": {"beats": [8, 1]}},
+      {"key": 60, "start": {"beats": [1, 1]}, "duration": {"beats": [7, 1]}},
+      {"key": 64, "start": {"beats": [2, 1]}, "duration": {"beats": [6, 1]}},
+      {"key": 67, "start": {"beats": [3, 1]}, "duration": {"beats": [5, 1]}},
+      {"key": 71, "start": {"beats": [4, 1]}, "duration": {"beats": [4, 1]}},
+      {"key": 74, "start": {"beats": [5, 1]}, "duration": {"beats": [3, 1]}}
+    ]
   }
 ]

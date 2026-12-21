@@ -335,3 +335,41 @@ func (e *adsrEnv) finished(t float64) bool {
 // An adsr always has a release stage, except on a one-shot region, where
 // note-off never reaches it.
 func (e *adsrEnv) hasRelease() bool { return !e.oneShot }
+
+// constMod is a modulator whose value is fixed at note-on: tracking and
+// random (section 9.6).
+type constMod struct{ v float64 }
+
+func (c constMod) value(float64) float64 { return c.v }
+func (constMod) release(float64)         {}
+func (constMod) finished(float64) bool   { return false }
+func (constMod) hasRelease() bool        { return false }
+
+// newTracking maps the note's key or velocity linearly from the in range to
+// the out range, clamped to the out range. An in range of zero width is a
+// step: out[0] below it, out[1] at or above it.
+func newTracking(m *osif.Modulator, n Note) constMod {
+	src := n.Velocity
+	if m.Source == "note" {
+		src = float64(n.Key)
+	}
+	in, out := *m.In, *m.Out
+	var x float64
+	switch {
+	case in[0] == in[1] && src < in[0]:
+		x = 0
+	case in[0] == in[1]:
+		x = 1
+	default:
+		x = (src - in[0]) / (in[1] - in[0])
+	}
+	x = math.Max(0, math.Min(1, x))
+	return constMod{out[0] + x*(out[1]-out[0])}
+}
+
+// newRandom takes the first output of the modulator's own generator and maps
+// it to the out range (section 9.7).
+func newRandom(m *osif.Modulator, seed, noteIndex, modIndex uint32) constMod {
+	u := rng.New(seed, noteIndex, modIndex).Float()
+	return constMod{m.Out[0] + u*(m.Out[1]-m.Out[0])}
+}

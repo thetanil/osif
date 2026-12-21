@@ -41,6 +41,9 @@ var segments = []segment{
 	{"snare", 11025, snare, 0.7},
 	{"hat", 3528, hat, 0.5},
 	{"openhat", 17640, openHat, 0.5},
+	{"saw", 22000, saw, 0.5},
+	{"noise", 44100, whiteNoise, 0.4},
+	{"string", 110000, str, 0.5},
 }
 
 func main() {
@@ -242,3 +245,60 @@ func hiss(n int, decay float64, seed noise) []float64 {
 
 func hat(n int) []float64     { return hiss(n, 60, 2) }
 func openHat(n int) []float64 { return hiss(n, 9, 3) }
+
+// saw is a bright sawtooth of 20 harmonics, in whole cycles so it loops
+// without a seam, for the filter to work on.
+func saw(n int) []float64 {
+	x := make([]float64, n)
+	for i := range x {
+		ph := 2 * math.Pi * float64(i) / period
+		for k := 1; k <= 20; k++ {
+			x[i] += math.Sin(float64(k)*ph) / float64(k)
+		}
+	}
+	return x
+}
+
+// whiteNoise is a second of white noise. Looped, its seam is one more random
+// step, so it has none.
+func whiteNoise(n int) []float64 {
+	x := make([]float64, n)
+	r := noise(4)
+	for i := range x {
+		x[i] = r.next()
+	}
+	return x
+}
+
+// Frames of the string's attack and of its steady part, both whole cycles.
+// The steady part, frames 11000 to 55000, is where a sustain loop goes.
+const (
+	strAttack = 11000
+	strSteady = 44000
+)
+
+// str is a bowed string: it swells in over 0.25 s, holds a steady level and
+// tone for 1 s, and dies away over the rest. Its harmonics are constant, so
+// any whole number of cycles of the steady part loops without a seam.
+func str(n int) []float64 {
+	x := make([]float64, n)
+	for i := range x {
+		var env float64
+		switch {
+		case i < strAttack:
+			s := math.Sin(math.Pi / 2 * float64(i) / strAttack)
+			env = s * s
+		case i < strAttack+strSteady:
+			env = 1
+		default:
+			t := float64(i-strAttack-strSteady) / rate
+			env = math.Exp(-t * 4)
+		}
+		ph := 2 * math.Pi * float64(i) / period
+		for k := 1; k <= 12; k++ {
+			x[i] += env * math.Sin(float64(k)*ph+0.3*float64(k*k)) / math.Pow(float64(k), 0.9)
+		}
+	}
+	fade(x, 0, 2000)
+	return x
+}

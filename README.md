@@ -21,7 +21,7 @@ Each folder in [examples/](examples/) holds an OSIF file, its document as JSON, 
 | [break](examples/break/) | A drum break sliced one region per key, a second instrument sharing the slices, and a reversed slice (A.2) |
 | [saw-cycle](examples/saw-cycle/) | A single-cycle waveform with its root at sample rate divided by cycle length (A.3) |
 | [tone](examples/tone/) | A test tone used by the renderer's tests |
-| [core-demos](examples/core-demos/) | One instrument for each audible parameter of the core feature set, with the notes that demonstrate it in `demos.json`. Every release attaches them rendered to Ogg Vorbis, with the instrument file |
+| [core-demos](examples/core-demos/) | One instrument for each audible parameter of version 0.1, the core feature set and the feature level above it, with the notes that demonstrate it in `demos.json`. Every release attaches them rendered to Ogg Vorbis, with the instrument file |
 
 The core demos' audio is synthesised by [examples/core-demos/gen](examples/core-demos/gen/). After a change to `core-demos.json`, rebuild the file and render the demos:
 
@@ -69,7 +69,7 @@ go run ./conformance/gen     # rebuild the vectors after a change to the rendere
 
 This repository holds the Go reference renderer of section 11. It reads an OSIF file (a native FLAC stream with the document in an `OSIF` application block), checks it as a conforming reader, plays a list of notes on one instrument, and writes a WAV file. Its audio is informative; the control values it can write with `-trace` are the values section 11 makes normative.
 
-The renderer declicks its audio, whatever the file asks for. Each voice's gain is smoothed so that it starts from silence and a jump in a volume or pan envelope becomes an S-shaped ramp of about 4 ms. Pitch moves at most an octave in 2 ms, so a stepped pitch LFO bends instead of clicking. A voice that ends at note-off fades out the same way, and one that runs out of audio at the end of a region, including a reversed or one-shot one, fades over its last 4 ms. A ping-pong loop slows to a stop and turns back over 2 ms instead of reversing at once. None of this changes a control value or a trace; `-no-declick` turns it off to hear the frames exactly as played.
+The renderer declicks its audio, whatever the file asks for. Each voice's gain is smoothed so that it starts from silence and a jump in a volume or pan envelope becomes an S-shaped ramp of about 4 ms. Pitch moves at most an octave in 2 ms, so a stepped pitch LFO bends instead of clicking. A voice that ends at note-off fades out the same way, and one that runs out of audio at the end of a region, including a reversed or one-shot one, fades over its last 4 ms. A ping-pong loop slows to a stop and turns back over 2 ms instead of reversing at once. A filter's cutoff and resonance are smoothed over a fraction of a millisecond, so a step in either does not click. None of this changes a control value or a trace; `-no-declick` turns it off to hear the frames exactly as played.
 
 `render.ClickScore` measures whether rendered audio clicks: for each millisecond it compares the sharpest high-frequency content with the sharpest in the 3 to 50 ms either side, so a step or corner that the surrounding sound does not have scores high. Clean audio scores below 3, and a click 15 or more. `go test ./examples/core-demos` renders every core demo and fails if any scores above 5; add `-v` to see every score. It is a heuristic, not a listening test: it can miss a click hidden under louder high frequencies.
 
@@ -107,19 +107,24 @@ go run ./cmd/osif-pack -audio my.wav -doc my.json -o my.osif.flac
 
 ### What it renders
 
-The renderer implements the core of section 1. Features above the core are not rendered, and each one is reported as a JSON Pointer on stderr.
+The renderer implements every feature of version 0.1: the core of section 1 and the feature level above it.
 
-| Rendered | Reported and skipped |
+| Area | Rendered |
 | --- | --- |
-| Forward and reversed regions, forward and ping-pong loops | Region `sustainLoop` |
-| Keymap, region `gain` and `pan`, one-shot and unpitched regions, `root` in Hz or key and cents | `tuning` (keys use 12-TET, A4 = 440 Hz) |
-| `points`, `ahd` and `adsr` envelopes on volume and pan, with `sustain` and `loop` markers on `points` | `filter` and every cutoff or resonance modulator |
-| One `lfo` on pitch, all shapes and triggers, `fadeIn`, rates in Hz or beats | Envelopes on pitch, `tracking`, `random`, `mod.*`, LFOs on volume, pan and other targets, a second pitch LFO |
-| `fadeout`, velocity scaling of volume (`velocityAmount`), voice limits (any `maxVoices`, not only 1) | |
+| Regions | Forward and reversed regions, forward and ping-pong loops, region `sustainLoop`, `gain` and `pan`, one-shot and unpitched regions, `root` in Hz or key and cents |
+| Keys | Keymap, and the `tuning` map (`referenceHz` and `frequencies`) |
+| Filter | `lowpass`, `highpass`, `bandpass` and `notch`, at 12 or 24 dB, with `resonance` |
+| Modulators | `points`, `ahd`, `adsr`, `lfo` (all shapes and triggers, `fadeIn`, rates in Hz or beats), `tracking` and `random`, on every target: volume, pan, pitch, cutoff and resonance, and `mod.amount` and `mod.rate` for complex modulators |
+| Voices | `fadeout`, velocity scaling of volume (`velocityAmount`), voice limits (any `maxVoices`) |
 
 Implementation choices where the draft leaves room:
 
 - Resampling is linear interpolation. Pan is a balance law with unity gain at centre. Output is always stereo.
+- The filter is a state-variable filter per voice and channel, one two-pole stage for 12 dB and two for 24 dB. Resonance 0 is a Butterworth response, and resonance 1 gives the resonant stage a Q of 8, short of self-oscillation. Band-pass has unity gain at its centre. The cutoff stays between 10 Hz and 0.45 times the output rate. `render.MaxFilterQ` documents the details.
+- With a tuning map, `keyHz` is the key's mapped frequency; a region's `root` in keys is still resolved in 12-TET with A4 = 440 Hz (section 6).
+- At note-off, a voice in its sustain loop leaves it where it is and plays forward, into `loop` or to the end of the region. If it is already past the end of `loop`, it jumps to the loop's start, as Impulse Tracker does. A voice released while a ping-pong sustain loop plays backwards turns and plays forward.
+- A modulator whose rate is modulated by `mod.rate` runs on its own clock, which advances by the rate factor each output sample. Its values therefore depend slightly on the output sample rate when the factor changes over time; with a constant factor, such as from `tracking` or `random`, they do not.
+- A `tracking` modulator whose `in` range has zero width is a step: `out[0]` below it and `out[1]` at or above it.
 - Tempo comes from `-tempo`, then the instrument's `referenceTempo`, then 125 BPM (the export default of section 10.3).
 - A `points` envelope counts as having a release stage when it has a `sustain` marker, and an `adsr` always has one; an `ahd` never does. Without a volume envelope with a release stage, and without `fadeout`, a voice ends at note-off (section 7).
 - An `adsr` released before it reaches its sustain level falls to 0 from the value it had at note-off, over the full `release` time.

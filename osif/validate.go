@@ -14,11 +14,12 @@ import (
 var idPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
 
 var (
-	modTypes   = set("points", "ahd", "adsr", "lfo", "tracking", "random")
-	modTargets = set("volume", "pan", "pitch", "cutoff", "resonance", "mod.amount", "mod.rate")
-	lfoShapes  = set("sine", "triangle", "square", "rampUp", "rampDown", "random")
-	lfoTrigger = set("", "free", "retrigger", "once")
-	loopModes  = set("", "forward", "pingpong")
+	modTypes    = set("points", "ahd", "adsr", "lfo", "tracking", "random")
+	modTargets  = set("volume", "pan", "pitch", "cutoff", "resonance", "mod.amount", "mod.rate")
+	lfoShapes   = set("sine", "triangle", "square", "rampUp", "rampDown", "random")
+	lfoTrigger  = set("", "free", "retrigger", "once")
+	loopModes   = set("", "forward", "pingpong")
+	filterModes = set("lowpass", "highpass", "bandpass", "notch")
 )
 
 func set(xs ...string) map[string]bool {
@@ -167,6 +168,40 @@ func (v *validator) instrument(p string, in *Instrument) {
 	if in.ReferenceTempo != nil && (in.ReferenceTempo.BPM <= 0 || !finite(in.ReferenceTempo.BPM)) {
 		v.addf(p+"/referenceTempo/bpm", "must be positive")
 	}
+	if f, err := in.FilterSettings(); err != nil {
+		v.addf(p+"/filter", "%v", err)
+	} else if f != nil {
+		if !filterModes[f.Mode] {
+			v.addf(p+"/filter/mode", "unknown filter mode %q", f.Mode)
+		}
+		if f.Cutoff == nil || !(f.Cutoff.Hz > 0) || !finite(f.Cutoff.Hz) {
+			v.addf(p+"/filter/cutoff", "is required, as a positive frequency in hz")
+		}
+		if !(f.Resonance >= 0 && f.Resonance <= 1) {
+			v.addf(p+"/filter/resonance", "must be 0 to 1")
+		}
+		if f.Slope != 12 && f.Slope != 24 {
+			v.addf(p+"/filter/slope", "must be 12 or 24")
+		}
+	}
+	if t, err := in.TuningSettings(); err != nil {
+		v.addf(p+"/tuning", "%v", err)
+	} else if t != nil {
+		if t.ReferenceHz != nil && !(*t.ReferenceHz > 0 && finite(*t.ReferenceHz)) {
+			v.addf(p+"/tuning/referenceHz", "must be positive")
+		}
+		if len(t.Frequencies) > 128 {
+			v.addf(p+"/tuning/frequencies", "must hold at most 128 entries")
+		}
+		for i, e := range t.Frequencies {
+			if e.Key < 0 || e.Key > 127 {
+				v.addf(fmt.Sprintf("%s/tuning/frequencies/%d/key", p, i), "must be 0 to 127")
+			}
+			if !(e.Hz > 0 && finite(e.Hz)) {
+				v.addf(fmt.Sprintf("%s/tuning/frequencies/%d/hz", p, i), "must be positive")
+			}
+		}
+	}
 	for i := range in.Modulators {
 		v.modulator(fmt.Sprintf("%s/modulators/%d", p, i), &in.Modulators[i])
 	}
@@ -203,6 +238,28 @@ func (v *validator) modulator(p string, m *Modulator) {
 	case "ahd":
 		if m.Attack == nil || m.Hold == nil || m.Decay == nil {
 			v.addf(p, "ahd needs attack, hold and decay")
+		}
+	case "tracking", "random":
+		if m.Type == "tracking" {
+			if m.Source != "note" && m.Source != "velocity" {
+				v.addf(p+"/source", "must be note or velocity")
+			}
+			if m.In == nil {
+				v.addf(p+"/in", "is required")
+			}
+		}
+		if m.Out == nil {
+			v.addf(p+"/out", "is required")
+		} else {
+			lo, hi := -1.0, 1.0
+			if UnipolarTarget(m.Target) {
+				lo = 0
+			}
+			for j, x := range m.Out {
+				if !(x >= lo && x <= hi) {
+					v.addf(fmt.Sprintf("%s/out/%d", p, j), "must lie within %v to %v, the range of v for target %s", lo, hi, m.Target)
+				}
+			}
 		}
 	case "adsr":
 		if m.Attack == nil || m.Decay == nil || m.Release == nil || m.Sustain == nil {
