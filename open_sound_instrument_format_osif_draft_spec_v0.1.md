@@ -59,7 +59,7 @@ Every feature is either core or at a feature level above the core. The core is t
 | Note-on, note-off | The events that start a voice and begin its release. |
 | Held | The state of a voice between its note-on and its note-off. |
 | Release | The state of a voice after its note-off. |
-| Cut | To end a voice immediately. |
+| Cut | To end a voice with the 5 ms cut fade of section 7, because a new note needs its place. |
 | Modulator | A source of a time-varying control value for one voice. |
 | Target | The parameter a modulator drives. The word is not used alone for an export format. |
 | Envelope | A modulator of type `points`, `ahd` or `adsr`. An envelope has finished when it has passed its last point or completed its final stage. |
@@ -486,7 +486,7 @@ The `voice` object sets what happens to sounding voices when notes end or new no
 
 - A note-on carries a key from 0 to 127 and a velocity from 0 to 1, and starts one voice. Velocity scales the voice’s volume as set by `velocityAmount`.
 - A note-off puts the voice into release: sustain loops and envelope sustains end, and `fadeout` starts if defined. One-shot regions ignore note-off (section 5).
-- A voice ends when playback reaches the end of its region with no active loop, when its fadeout completes, when a volume envelope finishes at zero, or when it is cut.
+- A voice ends when playback reaches the end of its region with no active loop, when its fadeout completes, when a volume envelope finishes at zero, or when its cut fade completes.
 - If an instrument has no `fadeout` and no volume modulator with a release stage, a voice on a region that is not one-shot ends at note-off.
 
 **Voice limit**
@@ -494,6 +494,8 @@ The `voice` object sets what happens to sounding voices when notes end or new no
 - The playback context is defined by the host, for example a track or a MIDI channel.
 - A value of 0 means new notes never cut earlier ones.
 - At any other value, a note-on that would exceed `maxVoices` cuts the oldest voice in that context.
+- A cut voice does not stop at once. Its volume is multiplied by a linear gain ramp from 1 to 0 over 5 ms that starts at the note-on that cuts it, and the voice ends when the ramp reaches 0. The ramp removes the click a sudden stop would make. It runs alongside the voice’s envelopes, `fadeout` and note-off, which continue as before.
+- A voice in its cut fade no longer counts toward `maxVoices`, so the new note always gets a voice.
 - A value of 1 therefore means every new note cuts the previous one. This is the classic tracker behaviour, and a drum hit that should cut itself uses it.
 - The format defines no other rule for which voice is cut, and no note priority.
 - The format defines no choke groups, in which one sound cuts another, within an instrument or between instruments. That belongs to the sequencer.

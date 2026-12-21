@@ -36,8 +36,8 @@ Cases also use the files in [../examples/](../examples/) with their notes files.
 | `lfo-random` | Random-shape LFO: each note-on seeds its own generator; the unmapped key 20 still takes noteIndex 2, and notes that start together are numbered in input order |
 | `lfo-random-free` | Free random-shape LFO with noteIndex 0, drawn from transport time |
 | `keymap` | Unpitched, one-shot, reversed, forward loop, ping-pong loop and a one-frame loop, each on its own key range |
-| `voices` | Four overlapping notes on a two-voice limit: each new voice cuts the oldest |
-| `mono` | A one-voice limit: each note cuts the last |
+| `voices` | Four overlapping notes on a two-voice limit: each new voice cuts the oldest, which fades out over 5 ms |
+| `mono` | A one-voice limit: each note cuts the last, which fades out over 5 ms |
 | `above-core` | Filter, cutoff, tracking, random, volume LFO and mod.amount are reported as ignored; only the ADSR is traced |
 | `example-tone` | The tone example with its notes file |
 | `example-glass-keys` | The glass-keys example with its notes file |

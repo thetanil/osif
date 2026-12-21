@@ -144,15 +144,33 @@ func TestVoiceLimit(t *testing.T) {
 	region := `{"id":"r","start":0,"end":20,"oneShot":true}`
 	f := rampFile(t, 100, doc(region, "1", ""))
 	res := render(t, f, []Note{note(0, 0), note(0.005, 0)}, Options{})
-	// The second note cuts the first.
-	eqInts(t, "maxVoices 1", played(res.Channels[0]), cat(seq(0, 4), seq(0, 19)))
+	// The second note cuts the first, which fades out over CutFade (5 samples
+	// at 1000 Hz) while the second plays from its start.
+	got := res.Channels[0]
+	if len(got) != 25 {
+		t.Fatalf("maxVoices 1: got %d samples, want 25", len(got))
+	}
+	for i := range got {
+		want := 0.0
+		if i < 5 {
+			want = float64(i + 1)
+		} else {
+			want = float64(i - 4) // the second voice
+			if k := i - 5; k < 5 {
+				want += float64(i+1) * (1 - float64(k)/5) // the first, fading
+			}
+		}
+		if g := got[i] * 32768; math.Abs(g-want) > 1e-6 {
+			t.Fatalf("maxVoices 1: sample %d: got %v, want %v", i, g, want)
+		}
+	}
 
 	f = rampFile(t, 100, doc(region, "0", ""))
 	res = render(t, f, []Note{note(0, 0), note(0.005, 0)}, Options{})
-	got := played(res.Channels[0])
+	got2 := played(res.Channels[0])
 	// With no limit both voices sound: frame values add (i+1)+(i-5+1).
-	if len(got) != 25 || got[10] != (11+6)-1 {
-		t.Fatalf("maxVoices 0: %v", got)
+	if len(got2) != 25 || got2[10] != (11+6)-1 {
+		t.Fatalf("maxVoices 0: %v", got2)
 	}
 }
 
