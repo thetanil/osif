@@ -1,0 +1,350 @@
+[
+  {
+    "name": "keymap-drums",
+    "instrument": "keymap-drums",
+    "title": "Keymap, unpitched one-shot regions",
+    "listen": "Four regions on four keys. Each drum is unpitched and one-shot, so it plays its whole sound from a short note. The kit has the default voice limit of 1, so each hit cuts the one before, as in a tracker.",
+    "notes": [
+      {"key": 36, "start": {"beats": [0, 1]}, "duration": {"beats": [1, 4]}},
+      {"key": 42, "start": {"beats": [1, 2]}, "duration": {"beats": [1, 4]}},
+      {"key": 38, "start": {"beats": [1, 1]}, "duration": {"beats": [1, 4]}},
+      {"key": 42, "start": {"beats": [3, 2]}, "duration": {"beats": [1, 4]}},
+      {"key": 36, "start": {"beats": [2, 1]}, "duration": {"beats": [1, 4]}},
+      {"key": 36, "start": {"beats": [5, 2]}, "duration": {"beats": [1, 4]}},
+      {"key": 38, "start": {"beats": [3, 1]}, "duration": {"beats": [1, 4]}},
+      {"key": 46, "start": {"beats": [7, 2]}, "duration": {"beats": [1, 4]}},
+      {"key": 36, "start": {"beats": [4, 1]}, "duration": {"beats": [1, 4]}},
+      {"key": 42, "start": {"beats": [9, 2]}, "duration": {"beats": [1, 4]}},
+      {"key": 38, "start": {"beats": [5, 1]}, "duration": {"beats": [1, 4]}},
+      {"key": 42, "start": {"beats": [11, 2]}, "duration": {"beats": [1, 4]}},
+      {"key": 36, "start": {"beats": [6, 1]}, "duration": {"beats": [1, 4]}},
+      {"key": 36, "start": {"beats": [13, 2]}, "duration": {"beats": [1, 4]}},
+      {"key": 38, "start": {"beats": [7, 1]}, "duration": {"beats": [1, 4]}},
+      {"key": 46, "start": {"beats": [15, 2]}, "duration": {"beats": [1, 4]}}
+    ]
+  },
+  {
+    "name": "pitched",
+    "instrument": "pitched",
+    "title": "Root pitch and key tracking",
+    "listen": "One region with its root at 220.5 Hz, played across two octaves. Each key resamples the region to its own pitch, so higher notes are also shorter and brighter.",
+    "notes": [
+      {"key": 57, "start": {"beats": [0, 1]}, "duration": {"beats": [1, 2]}},
+      {"key": 60, "start": {"beats": [1, 2]}, "duration": {"beats": [1, 2]}},
+      {"key": 64, "start": {"beats": [1, 1]}, "duration": {"beats": [1, 2]}},
+      {"key": 69, "start": {"beats": [3, 2]}, "duration": {"beats": [1, 2]}},
+      {"key": 72, "start": {"beats": [2, 1]}, "duration": {"beats": [1, 2]}},
+      {"key": 76, "start": {"beats": [5, 2]}, "duration": {"beats": [1, 2]}},
+      {"key": 81, "start": {"beats": [3, 1]}, "duration": {"beats": [1, 2]}},
+      {"key": 76, "start": {"beats": [7, 2]}, "duration": {"beats": [1, 2]}},
+      {"key": 72, "start": {"beats": [4, 1]}, "duration": {"beats": [1, 2]}},
+      {"key": 69, "start": {"beats": [9, 2]}, "duration": {"beats": [1, 2]}},
+      {"key": 64, "start": {"beats": [5, 1]}, "duration": {"beats": [1, 2]}},
+      {"key": 60, "start": {"beats": [11, 2]}, "duration": {"beats": [1, 2]}},
+      {"key": 57, "start": {"beats": [6, 1]}, "duration": {"beats": [1, 2]}}
+    ]
+  },
+  {
+    "name": "unpitched",
+    "instrument": "unpitched",
+    "title": "Unpitched region",
+    "listen": "The same notes as the pitched demo on the same audio with pitched set to false. Every key plays the recorded pitch.",
+    "notes": [
+      {"key": 57, "start": {"beats": [0, 1]}, "duration": {"beats": [1, 2]}},
+      {"key": 60, "start": {"beats": [1, 2]}, "duration": {"beats": [1, 2]}},
+      {"key": 64, "start": {"beats": [1, 1]}, "duration": {"beats": [1, 2]}},
+      {"key": 69, "start": {"beats": [3, 2]}, "duration": {"beats": [1, 2]}},
+      {"key": 72, "start": {"beats": [2, 1]}, "duration": {"beats": [1, 2]}},
+      {"key": 76, "start": {"beats": [5, 2]}, "duration": {"beats": [1, 2]}},
+      {"key": 81, "start": {"beats": [3, 1]}, "duration": {"beats": [1, 2]}},
+      {"key": 76, "start": {"beats": [7, 2]}, "duration": {"beats": [1, 2]}},
+      {"key": 72, "start": {"beats": [4, 1]}, "duration": {"beats": [1, 2]}},
+      {"key": 69, "start": {"beats": [9, 2]}, "duration": {"beats": [1, 2]}},
+      {"key": 64, "start": {"beats": [5, 1]}, "duration": {"beats": [1, 2]}},
+      {"key": 60, "start": {"beats": [11, 2]}, "duration": {"beats": [1, 2]}},
+      {"key": 57, "start": {"beats": [6, 1]}, "duration": {"beats": [1, 2]}}
+    ]
+  },
+  {
+    "name": "region-gain-pan",
+    "instrument": "region-gain-pan",
+    "title": "Region gain and pan",
+    "listen": "Three regions over the same audio. Keys 48 to 59 are panned hard left, 60 to 71 play centred at a gain of 0.3, and 72 to 83 are panned hard right.",
+    "notes": [
+      {"key": 48, "start": {"beats": [0, 1]}, "duration": {"beats": [1, 2]}},
+      {"key": 60, "start": {"beats": [1, 2]}, "duration": {"beats": [1, 2]}},
+      {"key": 72, "start": {"beats": [1, 1]}, "duration": {"beats": [1, 2]}},
+      {"key": 52, "start": {"beats": [3, 2]}, "duration": {"beats": [1, 2]}},
+      {"key": 64, "start": {"beats": [2, 1]}, "duration": {"beats": [1, 2]}},
+      {"key": 76, "start": {"beats": [5, 2]}, "duration": {"beats": [1, 2]}},
+      {"key": 55, "start": {"beats": [3, 1]}, "duration": {"beats": [1, 2]}},
+      {"key": 67, "start": {"beats": [7, 2]}, "duration": {"beats": [1, 2]}},
+      {"key": 79, "start": {"beats": [4, 1]}, "duration": {"beats": [1, 2]}},
+      {"key": 60, "start": {"beats": [9, 2]}, "duration": {"beats": [1, 2]}},
+      {"key": 72, "start": {"beats": [5, 1]}, "duration": {"beats": [1, 2]}},
+      {"key": 83, "start": {"beats": [11, 2]}, "duration": {"beats": [1, 2]}}
+    ]
+  },
+  {
+    "name": "instrument-volume-pan",
+    "instrument": "instrument-volume-pan",
+    "title": "Instrument volume and pan",
+    "listen": "The instrument sets a volume of 0.5 and a pan of -0.6, which every region inherits. Compare with the pitched demo, which plays at full volume in the centre.",
+    "notes": [
+      {"key": 57, "start": {"beats": [0, 1]}, "duration": {"beats": [1, 2]}},
+      {"key": 60, "start": {"beats": [1, 2]}, "duration": {"beats": [1, 2]}},
+      {"key": 64, "start": {"beats": [1, 1]}, "duration": {"beats": [1, 2]}},
+      {"key": 69, "start": {"beats": [3, 2]}, "duration": {"beats": [1, 2]}},
+      {"key": 72, "start": {"beats": [2, 1]}, "duration": {"beats": [1, 2]}},
+      {"key": 76, "start": {"beats": [5, 2]}, "duration": {"beats": [1, 2]}},
+      {"key": 81, "start": {"beats": [3, 1]}, "duration": {"beats": [1, 2]}},
+      {"key": 76, "start": {"beats": [7, 2]}, "duration": {"beats": [1, 2]}},
+      {"key": 72, "start": {"beats": [4, 1]}, "duration": {"beats": [1, 2]}},
+      {"key": 69, "start": {"beats": [9, 2]}, "duration": {"beats": [1, 2]}},
+      {"key": 64, "start": {"beats": [5, 1]}, "duration": {"beats": [1, 2]}},
+      {"key": 60, "start": {"beats": [11, 2]}, "duration": {"beats": [1, 2]}},
+      {"key": 57, "start": {"beats": [6, 1]}, "duration": {"beats": [1, 2]}}
+    ]
+  },
+  {
+    "name": "loop-forward",
+    "instrument": "loop-forward",
+    "title": "Forward loop",
+    "listen": "Keys 60 and up play a region with a forward loop, so a note sounds as long as it is held. Keys below 60 play the same half second of audio with no loop, so a long note stops when the audio runs out.",
+    "notes": [
+      {"key": 60, "start": {"beats": [0, 1]}, "duration": {"beats": [1, 2]}},
+      {"key": 64, "start": {"beats": [1, 1]}, "duration": {"beats": [1, 1]}},
+      {"key": 67, "start": {"beats": [2, 1]}, "duration": {"beats": [3, 1]}},
+      {"key": 48, "start": {"beats": [6, 1]}, "duration": {"beats": [1, 2]}},
+      {"key": 52, "start": {"beats": [7, 1]}, "duration": {"beats": [1, 1]}},
+      {"key": 55, "start": {"beats": [8, 1]}, "duration": {"beats": [3, 1]}}
+    ]
+  },
+  {
+    "name": "loop-pingpong",
+    "instrument": "loop-pingpong",
+    "title": "Ping-pong loop",
+    "listen": "The region gets brighter from start to end. Its loop is ping-pong, so a held note plays it forward and back, swelling bright and dull again.",
+    "notes": [
+      {"key": 57, "start": {"beats": [0, 1]}, "duration": {"beats": [8, 1]}},
+      {"key": 52, "start": {"beats": [8, 1]}, "duration": {"beats": [6, 1]}}
+    ]
+  },
+  {
+    "name": "reverse",
+    "instrument": "reverse",
+    "title": "Reversed region",
+    "listen": "Keys 60 and up play a struck bell. Keys below 60 play the same frames reversed, from the region's last frame to its first, so the bell swells in. No audio is stored twice.",
+    "notes": [
+      {"key": 69, "start": {"beats": [0, 1]}, "duration": {"beats": [1, 4]}},
+      {"key": 57, "start": {"beats": [4, 1]}, "duration": {"beats": [1, 4]}},
+      {"key": 64, "start": {"beats": [8, 1]}, "duration": {"beats": [1, 4]}},
+      {"key": 52, "start": {"beats": [12, 1]}, "duration": {"beats": [1, 4]}}
+    ]
+  },
+  {
+    "name": "one-shot",
+    "instrument": "one-shot",
+    "title": "One-shot regions",
+    "listen": "Each pair plays the same short note twice. Below key 60 the region stops at note-off. At key 60 and up the region is one-shot, ignores note-off, and rings out.",
+    "notes": [
+      {"key": 57, "start": {"beats": [0, 1]}, "duration": {"beats": [1, 8]}},
+      {"key": 69, "start": {"beats": [2, 1]}, "duration": {"beats": [1, 8]}},
+      {"key": 52, "start": {"beats": [4, 1]}, "duration": {"beats": [1, 8]}},
+      {"key": 64, "start": {"beats": [6, 1]}, "duration": {"beats": [1, 8]}}
+    ]
+  },
+  {
+    "name": "adsr-pluck",
+    "instrument": "adsr-pluck",
+    "title": "ADSR on volume, short",
+    "listen": "An ADSR with a 5 ms attack, 300 ms decay and no sustain turns the steady organ into a plucked sound.",
+    "notes": [
+      {"key": 57, "start": {"beats": [0, 1]}, "duration": {"beats": [1, 2]}},
+      {"key": 60, "start": {"beats": [1, 2]}, "duration": {"beats": [1, 2]}},
+      {"key": 64, "start": {"beats": [1, 1]}, "duration": {"beats": [1, 2]}},
+      {"key": 69, "start": {"beats": [3, 2]}, "duration": {"beats": [1, 2]}},
+      {"key": 72, "start": {"beats": [2, 1]}, "duration": {"beats": [1, 2]}},
+      {"key": 76, "start": {"beats": [5, 2]}, "duration": {"beats": [1, 2]}},
+      {"key": 81, "start": {"beats": [3, 1]}, "duration": {"beats": [1, 2]}},
+      {"key": 76, "start": {"beats": [7, 2]}, "duration": {"beats": [1, 2]}},
+      {"key": 72, "start": {"beats": [4, 1]}, "duration": {"beats": [1, 2]}},
+      {"key": 69, "start": {"beats": [9, 2]}, "duration": {"beats": [1, 2]}},
+      {"key": 64, "start": {"beats": [5, 1]}, "duration": {"beats": [1, 2]}},
+      {"key": 60, "start": {"beats": [11, 2]}, "duration": {"beats": [1, 2]}},
+      {"key": 57, "start": {"beats": [6, 1]}, "duration": {"beats": [1, 2]}}
+    ]
+  },
+  {
+    "name": "adsr-pad",
+    "instrument": "adsr-pad",
+    "title": "ADSR on volume, slow",
+    "listen": "A 1 second attack, a decay to 0.5 and a 1.5 second release. Each note swells in, settles, and fades after note-off.",
+    "notes": [
+      {"key": 57, "start": {"beats": [0, 1]}, "duration": {"beats": [4, 1]}},
+      {"key": 64, "start": {"beats": [7, 1]}, "duration": {"beats": [2, 1]}},
+      {"key": 60, "start": {"beats": [12, 1]}, "duration": {"beats": [4, 1]}}
+    ]
+  },
+  {
+    "name": "ahd-swell",
+    "instrument": "ahd-swell",
+    "title": "AHD on volume",
+    "listen": "An AHD rises over 0.4 s, holds for 0.2 s and falls to silence over 0.8 s. Note-off does not change it, and the voice ends when the envelope reaches zero although the key is still held.",
+    "notes": [
+      {"key": 57, "start": {"beats": [0, 1]}, "duration": {"beats": [4, 1]}},
+      {"key": 60, "start": {"beats": [4, 1]}, "duration": {"beats": [4, 1]}},
+      {"key": 64, "start": {"beats": [8, 1]}, "duration": {"beats": [4, 1]}}
+    ]
+  },
+  {
+    "name": "points-sustain",
+    "instrument": "points-sustain",
+    "title": "Point envelope with a sustain point",
+    "listen": "Four points: a quick rise, a fall to 0.4 by 0.5 s, a hold there until note-off, and a 1.2 s fade after it. The short note is released before it reaches the sustain point and goes straight on to the fade.",
+    "notes": [
+      {"key": 57, "start": {"beats": [0, 1]}, "duration": {"beats": [4, 1]}},
+      {"key": 64, "start": {"beats": [6, 1]}, "duration": {"beats": [1, 4]}},
+      {"key": 60, "start": {"beats": [9, 1]}, "duration": {"beats": [2, 1]}}
+    ]
+  },
+  {
+    "name": "points-gate",
+    "instrument": "points-gate",
+    "title": "Point envelope looped in beats",
+    "listen": "Point times in beats, looped, make a rhythmic gate on volume that follows the tempo: one pulse every sixteenth note at 120 BPM.",
+    "notes": [
+      {"key": 45, "start": {"beats": [0, 1]}, "duration": {"beats": [4, 1]}},
+      {"key": 48, "start": {"beats": [4, 1]}, "duration": {"beats": [4, 1]}},
+      {"key": 43, "start": {"beats": [8, 1]}, "duration": {"beats": [4, 1]}}
+    ]
+  },
+  {
+    "name": "pan-adsr",
+    "instrument": "pan-adsr",
+    "title": "ADSR on pan",
+    "listen": "The instrument sits at pan -0.8 and an ADSR on pan with an amount of 1.6 carries each note right over 1.5 s, back to the centre, and left again after note-off.",
+    "notes": [
+      {"key": 57, "start": {"beats": [0, 1]}, "duration": {"beats": [6, 1]}},
+      {"key": 52, "start": {"beats": [9, 1]}, "duration": {"beats": [4, 1]}}
+    ]
+  },
+  {
+    "name": "pan-points",
+    "instrument": "pan-points",
+    "title": "Looped point envelope on pan",
+    "listen": "A point envelope on pan from -1 to +1 and back, looped over two beats, pans each note left and right in time with the tempo.",
+    "notes": [
+      {"key": 57, "start": {"beats": [0, 1]}, "duration": {"beats": [8, 1]}},
+      {"key": 60, "start": {"beats": [8, 1]}, "duration": {"beats": [4, 1]}}
+    ]
+  },
+  {
+    "name": "lfo-vibrato",
+    "instrument": "lfo-vibrato",
+    "title": "Sine LFO on pitch with fade-in",
+    "listen": "A 5.5 Hz sine vibrato of 25 cents that fades in over 0.8 s, so each note starts plain and grows its vibrato.",
+    "notes": [
+      {"key": 57, "start": {"beats": [0, 1]}, "duration": {"beats": [4, 1]}},
+      {"key": 60, "start": {"beats": [4, 1]}, "duration": {"beats": [2, 1]}},
+      {"key": 64, "start": {"beats": [6, 1]}, "duration": {"beats": [4, 1]}}
+    ]
+  },
+  {
+    "name": "lfo-trill",
+    "instrument": "lfo-trill",
+    "title": "Square LFO on pitch, in beats",
+    "listen": "A square LFO of 100 cents switches between a semitone above and below the key. Its rate is half a beat per cycle, so the trill follows the tempo.",
+    "notes": [
+      {"key": 60, "start": {"beats": [0, 1]}, "duration": {"beats": [4, 1]}},
+      {"key": 64, "start": {"beats": [4, 1]}, "duration": {"beats": [4, 1]}}
+    ]
+  },
+  {
+    "name": "lfo-zap",
+    "instrument": "lfo-zap",
+    "title": "Ramp LFO on pitch, once",
+    "listen": "A rampDown LFO that runs once over one beat drops each note from six semitones above the key to six below, then holds there.",
+    "notes": [
+      {"key": 69, "start": {"beats": [0, 1]}, "duration": {"beats": [2, 1]}},
+      {"key": 64, "start": {"beats": [2, 1]}, "duration": {"beats": [2, 1]}},
+      {"key": 72, "start": {"beats": [4, 1]}, "duration": {"beats": [2, 1]}}
+    ]
+  },
+  {
+    "name": "lfo-random",
+    "instrument": "lfo-random",
+    "title": "Random LFO on pitch",
+    "listen": "A random LFO picks a new pitch within seven semitones of the key every sixteenth note. The values come from the generator of section 9.7, so every renderer plays the same steps.",
+    "notes": [
+      {"key": 57, "start": {"beats": [0, 1]}, "duration": {"beats": [8, 1]}}
+    ]
+  },
+  {
+    "name": "velocity-full",
+    "instrument": "velocity-full",
+    "title": "Velocity scaling, full depth",
+    "listen": "Five notes at velocities 1, 0.75, 0.5, 0.25 and 0.1. With velocityAmount at 1, the default, volume follows velocity in full.",
+    "notes": [
+      {"key": 60, "start": {"beats": [0, 1]}, "duration": {"beats": [1, 2]}},
+      {"key": 60, "velocity": 0.75, "start": {"beats": [1, 1]}, "duration": {"beats": [1, 2]}},
+      {"key": 60, "velocity": 0.5, "start": {"beats": [2, 1]}, "duration": {"beats": [1, 2]}},
+      {"key": 60, "velocity": 0.25, "start": {"beats": [3, 1]}, "duration": {"beats": [1, 2]}},
+      {"key": 60, "velocity": 0.1, "start": {"beats": [4, 1]}, "duration": {"beats": [1, 2]}}
+    ]
+  },
+  {
+    "name": "velocity-partial",
+    "instrument": "velocity-partial",
+    "title": "Velocity scaling, reduced depth",
+    "listen": "The same five notes with velocityAmount at 0.3. The softest note still plays at 73% of full volume.",
+    "notes": [
+      {"key": 60, "start": {"beats": [0, 1]}, "duration": {"beats": [1, 2]}},
+      {"key": 60, "velocity": 0.75, "start": {"beats": [1, 1]}, "duration": {"beats": [1, 2]}},
+      {"key": 60, "velocity": 0.5, "start": {"beats": [2, 1]}, "duration": {"beats": [1, 2]}},
+      {"key": 60, "velocity": 0.25, "start": {"beats": [3, 1]}, "duration": {"beats": [1, 2]}},
+      {"key": 60, "velocity": 0.1, "start": {"beats": [4, 1]}, "duration": {"beats": [1, 2]}}
+    ]
+  },
+  {
+    "name": "fadeout-short",
+    "instrument": "fadeout-short",
+    "title": "Fadeout, short",
+    "listen": "A fadeout of 50 ms: each note stops soon after note-off.",
+    "notes": [
+      {"key": 57, "start": {"beats": [0, 1]}, "duration": {"beats": [1, 1]}},
+      {"key": 60, "start": {"beats": [2, 1]}, "duration": {"beats": [1, 1]}},
+      {"key": 64, "start": {"beats": [4, 1]}, "duration": {"beats": [1, 1]}}
+    ]
+  },
+  {
+    "name": "fadeout-long",
+    "instrument": "fadeout-long",
+    "title": "Fadeout, long",
+    "listen": "A fadeout of 1.5 s: a linear ramp from note-off to silence. The next note cuts the tail, because the voice limit is 1.",
+    "notes": [
+      {"key": 57, "start": {"beats": [0, 1]}, "duration": {"beats": [1, 1]}},
+      {"key": 60, "start": {"beats": [4, 1]}, "duration": {"beats": [1, 1]}},
+      {"key": 64, "start": {"beats": [8, 1]}, "duration": {"beats": [1, 1]}},
+      {"key": 67, "start": {"beats": [9, 1]}, "duration": {"beats": [1, 1]}}
+    ]
+  },
+  {
+    "name": "voice-cut",
+    "instrument": "voice-cut",
+    "title": "Voice limit of 1",
+    "listen": "The bell is one-shot and rings for two seconds. Notes far apart ring out, and fast notes cut the voice before with a 5 ms fade, as a tracker channel does.",
+    "notes": [
+      {"key": 69, "start": {"beats": [0, 1]}, "duration": {"beats": [1, 4]}},
+      {"key": 76, "start": {"beats": [4, 1]}, "duration": {"beats": [1, 4]}},
+      {"key": 69, "start": {"beats": [8, 1]}, "duration": {"beats": [1, 4]}},
+      {"key": 72, "start": {"beats": [33, 4]}, "duration": {"beats": [1, 4]}},
+      {"key": 76, "start": {"beats": [17, 2]}, "duration": {"beats": [1, 4]}},
+      {"key": 81, "start": {"beats": [35, 4]}, "duration": {"beats": [1, 4]}},
+      {"key": 76, "start": {"beats": [9, 1]}, "duration": {"beats": [1, 4]}},
+      {"key": 72, "start": {"beats": [37, 4]}, "duration": {"beats": [1, 4]}},
+      {"key": 69, "start": {"beats": [19, 2]}, "duration": {"beats": [1, 4]}},
+      {"key": 64, "start": {"beats": [39, 4]}, "duration": {"beats": [1, 4]}}
+    ]
+  }
+]

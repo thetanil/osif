@@ -1,0 +1,1053 @@
+{
+  "format": "OSIF",
+  "version": "0.1.0",
+  "regions": [
+    {
+      "id": "pluck",
+      "name": "Plucked string, 220.5 Hz",
+      "start": 0,
+      "end": 66000,
+      "root": {
+        "hz": 220.5
+      }
+    },
+    {
+      "id": "pluck-unpitched",
+      "name": "Plucked string, unpitched",
+      "start": 0,
+      "end": 66000,
+      "pitched": false
+    },
+    {
+      "id": "pluck-shot",
+      "name": "Plucked string, one-shot",
+      "start": 0,
+      "end": 66000,
+      "root": {
+        "hz": 220.5
+      },
+      "oneShot": true
+    },
+    {
+      "id": "pluck-left",
+      "name": "Plucked string, panned left",
+      "start": 0,
+      "end": 66000,
+      "root": {
+        "hz": 220.5
+      },
+      "pan": -0.9
+    },
+    {
+      "id": "pluck-quiet",
+      "name": "Plucked string, gain 0.3",
+      "start": 0,
+      "end": 66000,
+      "root": {
+        "hz": 220.5
+      },
+      "gain": 0.3
+    },
+    {
+      "id": "pluck-right",
+      "name": "Plucked string, panned right",
+      "start": 0,
+      "end": 66000,
+      "root": {
+        "hz": 220.5
+      },
+      "pan": 0.9
+    },
+    {
+      "id": "organ",
+      "name": "Drawbar organ, 110 cycles looped forward",
+      "start": 66000,
+      "end": 88000,
+      "root": {
+        "hz": 220.5
+      },
+      "loop": {
+        "start": 0,
+        "end": 22000
+      }
+    },
+    {
+      "id": "organ-noloop",
+      "name": "Drawbar organ, no loop",
+      "start": 66000,
+      "end": 88000,
+      "root": {
+        "hz": 220.5
+      }
+    },
+    {
+      "id": "sweep",
+      "name": "Dull to bright, looped ping-pong",
+      "start": 88000,
+      "end": 176000,
+      "root": {
+        "hz": 220.5
+      },
+      "loop": {
+        "start": 0,
+        "end": 88000,
+        "mode": "pingpong"
+      }
+    },
+    {
+      "id": "bell",
+      "name": "Struck bell, 440 Hz",
+      "start": 176000,
+      "end": 264200,
+      "root": {
+        "key": 69,
+        "cents": 0
+      },
+      "oneShot": true
+    },
+    {
+      "id": "bell-reverse",
+      "name": "Struck bell, reversed",
+      "start": 176000,
+      "end": 264200,
+      "root": {
+        "key": 69,
+        "cents": 0
+      },
+      "oneShot": true,
+      "reverse": true
+    },
+    {
+      "id": "kick",
+      "name": "Kick",
+      "start": 264200,
+      "end": 281840,
+      "pitched": false,
+      "oneShot": true
+    },
+    {
+      "id": "snare",
+      "name": "Snare",
+      "start": 281840,
+      "end": 292865,
+      "pitched": false,
+      "oneShot": true
+    },
+    {
+      "id": "hat",
+      "name": "Closed hat",
+      "start": 292865,
+      "end": 296393,
+      "pitched": false,
+      "oneShot": true,
+      "pan": 0.3
+    },
+    {
+      "id": "openhat",
+      "name": "Open hat",
+      "start": 296393,
+      "end": 314033,
+      "pitched": false,
+      "oneShot": true,
+      "pan": 0.3
+    }
+  ],
+  "instruments": [
+    {
+      "id": "keymap-drums",
+      "name": "Drum kit",
+      "keymap": [
+        {
+          "keys": [
+            36,
+            36
+          ],
+          "region": "kick"
+        },
+        {
+          "keys": [
+            38,
+            38
+          ],
+          "region": "snare"
+        },
+        {
+          "keys": [
+            42,
+            42
+          ],
+          "region": "hat"
+        },
+        {
+          "keys": [
+            46,
+            46
+          ],
+          "region": "openhat"
+        }
+      ],
+      "referenceTempo": {
+        "bpm": 120
+      }
+    },
+    {
+      "id": "pitched",
+      "name": "Pitched pluck",
+      "keymap": [
+        {
+          "keys": [
+            0,
+            127
+          ],
+          "region": "pluck"
+        }
+      ],
+      "voice": {
+        "fadeout": {
+          "seconds": 0.1
+        }
+      },
+      "referenceTempo": {
+        "bpm": 120
+      }
+    },
+    {
+      "id": "unpitched",
+      "name": "Unpitched pluck",
+      "keymap": [
+        {
+          "keys": [
+            0,
+            127
+          ],
+          "region": "pluck-unpitched"
+        }
+      ],
+      "voice": {
+        "fadeout": {
+          "seconds": 0.1
+        }
+      },
+      "referenceTempo": {
+        "bpm": 120
+      }
+    },
+    {
+      "id": "region-gain-pan",
+      "name": "Gain and pan per region",
+      "keymap": [
+        {
+          "keys": [
+            48,
+            59
+          ],
+          "region": "pluck-left"
+        },
+        {
+          "keys": [
+            60,
+            71
+          ],
+          "region": "pluck-quiet"
+        },
+        {
+          "keys": [
+            72,
+            83
+          ],
+          "region": "pluck-right"
+        }
+      ],
+      "voice": {
+        "fadeout": {
+          "seconds": 0.1
+        }
+      },
+      "referenceTempo": {
+        "bpm": 120
+      }
+    },
+    {
+      "id": "instrument-volume-pan",
+      "name": "Instrument volume and pan",
+      "volume": 0.5,
+      "pan": -0.6,
+      "keymap": [
+        {
+          "keys": [
+            0,
+            127
+          ],
+          "region": "pluck"
+        }
+      ],
+      "voice": {
+        "fadeout": {
+          "seconds": 0.1
+        }
+      },
+      "referenceTempo": {
+        "bpm": 120
+      }
+    },
+    {
+      "id": "loop-forward",
+      "name": "Looped organ",
+      "keymap": [
+        {
+          "keys": [
+            0,
+            59
+          ],
+          "region": "organ-noloop"
+        },
+        {
+          "keys": [
+            60,
+            127
+          ],
+          "region": "organ"
+        }
+      ],
+      "voice": {
+        "fadeout": {
+          "seconds": 0.08
+        }
+      },
+      "referenceTempo": {
+        "bpm": 120
+      }
+    },
+    {
+      "id": "loop-pingpong",
+      "name": "Ping-pong sweep",
+      "keymap": [
+        {
+          "keys": [
+            0,
+            127
+          ],
+          "region": "sweep"
+        }
+      ],
+      "voice": {
+        "fadeout": {
+          "seconds": 0.2
+        }
+      },
+      "referenceTempo": {
+        "bpm": 120
+      }
+    },
+    {
+      "id": "reverse",
+      "name": "Bell forwards and backwards",
+      "keymap": [
+        {
+          "keys": [
+            0,
+            59
+          ],
+          "region": "bell-reverse"
+        },
+        {
+          "keys": [
+            60,
+            127
+          ],
+          "region": "bell"
+        }
+      ],
+      "referenceTempo": {
+        "bpm": 120
+      }
+    },
+    {
+      "id": "one-shot",
+      "name": "One-shot against held",
+      "keymap": [
+        {
+          "keys": [
+            0,
+            59
+          ],
+          "region": "pluck"
+        },
+        {
+          "keys": [
+            60,
+            127
+          ],
+          "region": "pluck-shot"
+        }
+      ],
+      "voice": {
+        "fadeout": {
+          "seconds": 0.03
+        }
+      },
+      "referenceTempo": {
+        "bpm": 120
+      }
+    },
+    {
+      "id": "adsr-pluck",
+      "name": "ADSR, plucked",
+      "keymap": [
+        {
+          "keys": [
+            0,
+            127
+          ],
+          "region": "organ"
+        }
+      ],
+      "modulators": [
+        {
+          "id": "amp",
+          "type": "adsr",
+          "target": "volume",
+          "amount": 1.0,
+          "attack": {
+            "seconds": 0.005
+          },
+          "decay": {
+            "seconds": 0.3
+          },
+          "sustain": 0,
+          "release": {
+            "seconds": 0.1
+          }
+        }
+      ],
+      "referenceTempo": {
+        "bpm": 120
+      }
+    },
+    {
+      "id": "adsr-pad",
+      "name": "ADSR, slow",
+      "keymap": [
+        {
+          "keys": [
+            0,
+            127
+          ],
+          "region": "organ"
+        }
+      ],
+      "modulators": [
+        {
+          "id": "amp",
+          "type": "adsr",
+          "target": "volume",
+          "amount": 1.0,
+          "attack": {
+            "seconds": 1.0
+          },
+          "decay": {
+            "seconds": 0.6
+          },
+          "sustain": 0.5,
+          "release": {
+            "seconds": 1.5
+          }
+        }
+      ],
+      "referenceTempo": {
+        "bpm": 120
+      }
+    },
+    {
+      "id": "ahd-swell",
+      "name": "AHD swell",
+      "keymap": [
+        {
+          "keys": [
+            0,
+            127
+          ],
+          "region": "organ"
+        }
+      ],
+      "modulators": [
+        {
+          "id": "amp",
+          "type": "ahd",
+          "target": "volume",
+          "amount": 1.0,
+          "attack": {
+            "seconds": 0.4
+          },
+          "hold": {
+            "seconds": 0.2
+          },
+          "decay": {
+            "seconds": 0.8
+          }
+        }
+      ],
+      "referenceTempo": {
+        "bpm": 120
+      }
+    },
+    {
+      "id": "points-sustain",
+      "name": "Point envelope with sustain",
+      "keymap": [
+        {
+          "keys": [
+            0,
+            127
+          ],
+          "region": "organ"
+        }
+      ],
+      "modulators": [
+        {
+          "id": "amp",
+          "type": "points",
+          "target": "volume",
+          "amount": 1.0,
+          "points": [
+            {
+              "time": {
+                "seconds": 0
+              },
+              "value": 0
+            },
+            {
+              "time": {
+                "seconds": 0.02
+              },
+              "value": 1
+            },
+            {
+              "time": {
+                "seconds": 0.5
+              },
+              "value": 0.4
+            },
+            {
+              "time": {
+                "seconds": 1.7
+              },
+              "value": 0
+            }
+          ],
+          "sustain": 2
+        }
+      ],
+      "referenceTempo": {
+        "bpm": 120
+      }
+    },
+    {
+      "id": "points-gate",
+      "name": "Tempo-synced gate",
+      "keymap": [
+        {
+          "keys": [
+            0,
+            127
+          ],
+          "region": "organ"
+        }
+      ],
+      "voice": {
+        "fadeout": {
+          "seconds": 0.1
+        }
+      },
+      "modulators": [
+        {
+          "id": "gate",
+          "type": "points",
+          "target": "volume",
+          "amount": 0.9,
+          "points": [
+            {
+              "time": {
+                "beats": [
+                  0,
+                  1
+                ]
+              },
+              "value": 1
+            },
+            {
+              "time": {
+                "beats": [
+                  5,
+                  32
+                ]
+              },
+              "value": 0.1
+            },
+            {
+              "time": {
+                "beats": [
+                  7,
+                  32
+                ]
+              },
+              "value": 0.1
+            },
+            {
+              "time": {
+                "beats": [
+                  1,
+                  4
+                ]
+              },
+              "value": 1
+            }
+          ],
+          "loop": [
+            0,
+            3
+          ]
+        }
+      ],
+      "referenceTempo": {
+        "bpm": 120
+      }
+    },
+    {
+      "id": "pan-adsr",
+      "name": "ADSR on pan",
+      "pan": -0.8,
+      "keymap": [
+        {
+          "keys": [
+            0,
+            127
+          ],
+          "region": "organ"
+        }
+      ],
+      "modulators": [
+        {
+          "id": "amp",
+          "type": "adsr",
+          "target": "volume",
+          "amount": 1.0,
+          "attack": {
+            "seconds": 0.02
+          },
+          "decay": {
+            "seconds": 0.1
+          },
+          "sustain": 0.9,
+          "release": {
+            "seconds": 1.5
+          }
+        },
+        {
+          "id": "sweep",
+          "type": "adsr",
+          "target": "pan",
+          "amount": 1.6,
+          "attack": {
+            "seconds": 1.5
+          },
+          "decay": {
+            "seconds": 1.0
+          },
+          "sustain": 0.5,
+          "release": {
+            "seconds": 1.5
+          }
+        }
+      ],
+      "referenceTempo": {
+        "bpm": 120
+      }
+    },
+    {
+      "id": "pan-points",
+      "name": "Auto-pan",
+      "keymap": [
+        {
+          "keys": [
+            0,
+            127
+          ],
+          "region": "organ"
+        }
+      ],
+      "modulators": [
+        {
+          "id": "amp",
+          "type": "adsr",
+          "target": "volume",
+          "amount": 1.0,
+          "attack": {
+            "seconds": 0.02
+          },
+          "decay": {
+            "seconds": 0.1
+          },
+          "sustain": 0.9,
+          "release": {
+            "seconds": 0.15
+          }
+        },
+        {
+          "id": "autopan",
+          "type": "points",
+          "target": "pan",
+          "amount": 1.0,
+          "points": [
+            {
+              "time": {
+                "beats": [
+                  0,
+                  1
+                ]
+              },
+              "value": 0
+            },
+            {
+              "time": {
+                "beats": [
+                  1,
+                  2
+                ]
+              },
+              "value": 1
+            },
+            {
+              "time": {
+                "beats": [
+                  3,
+                  2
+                ]
+              },
+              "value": -1
+            },
+            {
+              "time": {
+                "beats": [
+                  2,
+                  1
+                ]
+              },
+              "value": 0
+            }
+          ],
+          "loop": [
+            0,
+            3
+          ]
+        }
+      ],
+      "referenceTempo": {
+        "bpm": 120
+      }
+    },
+    {
+      "id": "lfo-vibrato",
+      "name": "Delayed vibrato",
+      "keymap": [
+        {
+          "keys": [
+            0,
+            127
+          ],
+          "region": "organ"
+        }
+      ],
+      "modulators": [
+        {
+          "id": "amp",
+          "type": "adsr",
+          "target": "volume",
+          "amount": 1.0,
+          "attack": {
+            "seconds": 0.02
+          },
+          "decay": {
+            "seconds": 0.1
+          },
+          "sustain": 0.9,
+          "release": {
+            "seconds": 0.15
+          }
+        },
+        {
+          "id": "lfo",
+          "type": "lfo",
+          "target": "pitch",
+          "amount": 25,
+          "shape": "sine",
+          "rate": {
+            "hz": 5.5
+          },
+          "fadeIn": {
+            "seconds": 0.8
+          }
+        }
+      ],
+      "referenceTempo": {
+        "bpm": 120
+      }
+    },
+    {
+      "id": "lfo-trill",
+      "name": "Square trill",
+      "keymap": [
+        {
+          "keys": [
+            0,
+            127
+          ],
+          "region": "organ"
+        }
+      ],
+      "modulators": [
+        {
+          "id": "amp",
+          "type": "adsr",
+          "target": "volume",
+          "amount": 1.0,
+          "attack": {
+            "seconds": 0.02
+          },
+          "decay": {
+            "seconds": 0.1
+          },
+          "sustain": 0.9,
+          "release": {
+            "seconds": 0.15
+          }
+        },
+        {
+          "id": "lfo",
+          "type": "lfo",
+          "target": "pitch",
+          "amount": 100,
+          "shape": "square",
+          "rate": {
+            "beats": [
+              1,
+              2
+            ]
+          }
+        }
+      ],
+      "referenceTempo": {
+        "bpm": 120
+      }
+    },
+    {
+      "id": "lfo-zap",
+      "name": "Falling zap",
+      "keymap": [
+        {
+          "keys": [
+            0,
+            127
+          ],
+          "region": "organ"
+        }
+      ],
+      "modulators": [
+        {
+          "id": "amp",
+          "type": "adsr",
+          "target": "volume",
+          "amount": 1.0,
+          "attack": {
+            "seconds": 0.02
+          },
+          "decay": {
+            "seconds": 0.1
+          },
+          "sustain": 0.9,
+          "release": {
+            "seconds": 0.15
+          }
+        },
+        {
+          "id": "lfo",
+          "type": "lfo",
+          "target": "pitch",
+          "amount": 600,
+          "shape": "rampDown",
+          "rate": {
+            "beats": [
+              1,
+              1
+            ]
+          },
+          "trigger": "once"
+        }
+      ],
+      "referenceTempo": {
+        "bpm": 120
+      }
+    },
+    {
+      "id": "lfo-random",
+      "name": "Random steps",
+      "keymap": [
+        {
+          "keys": [
+            0,
+            127
+          ],
+          "region": "organ"
+        }
+      ],
+      "modulators": [
+        {
+          "id": "amp",
+          "type": "adsr",
+          "target": "volume",
+          "amount": 1.0,
+          "attack": {
+            "seconds": 0.02
+          },
+          "decay": {
+            "seconds": 0.1
+          },
+          "sustain": 0.9,
+          "release": {
+            "seconds": 0.15
+          }
+        },
+        {
+          "id": "lfo",
+          "type": "lfo",
+          "target": "pitch",
+          "amount": 700,
+          "shape": "random",
+          "rate": {
+            "beats": [
+              1,
+              4
+            ]
+          }
+        }
+      ],
+      "referenceTempo": {
+        "bpm": 120
+      }
+    },
+    {
+      "id": "velocity-full",
+      "name": "Velocity, full depth",
+      "keymap": [
+        {
+          "keys": [
+            0,
+            127
+          ],
+          "region": "pluck"
+        }
+      ],
+      "voice": {
+        "fadeout": {
+          "seconds": 0.1
+        },
+        "velocityAmount": 1
+      },
+      "referenceTempo": {
+        "bpm": 120
+      }
+    },
+    {
+      "id": "velocity-partial",
+      "name": "Velocity, 0.3 depth",
+      "keymap": [
+        {
+          "keys": [
+            0,
+            127
+          ],
+          "region": "pluck"
+        }
+      ],
+      "voice": {
+        "fadeout": {
+          "seconds": 0.1
+        },
+        "velocityAmount": 0.3
+      },
+      "referenceTempo": {
+        "bpm": 120
+      }
+    },
+    {
+      "id": "fadeout-short",
+      "name": "Short fadeout",
+      "keymap": [
+        {
+          "keys": [
+            0,
+            127
+          ],
+          "region": "organ"
+        }
+      ],
+      "voice": {
+        "fadeout": {
+          "seconds": 0.05
+        }
+      },
+      "referenceTempo": {
+        "bpm": 120
+      }
+    },
+    {
+      "id": "fadeout-long",
+      "name": "Long fadeout",
+      "keymap": [
+        {
+          "keys": [
+            0,
+            127
+          ],
+          "region": "organ"
+        }
+      ],
+      "voice": {
+        "fadeout": {
+          "seconds": 1.5
+        }
+      },
+      "referenceTempo": {
+        "bpm": 120
+      }
+    },
+    {
+      "id": "voice-cut",
+      "name": "Voice limit of 1",
+      "keymap": [
+        {
+          "keys": [
+            0,
+            127
+          ],
+          "region": "bell"
+        }
+      ],
+      "voice": {
+        "maxVoices": 1
+      },
+      "referenceTempo": {
+        "bpm": 120
+      }
+    }
+  ],
+  "meta": {
+    "name": "Core demos",
+    "license": "CC0-1.0",
+    "tags": [
+      "example",
+      "demo"
+    ],
+    "description": "One instrument per audible parameter of the core feature set. demos.json holds the notes for each."
+  }
+}

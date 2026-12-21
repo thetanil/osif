@@ -21,6 +21,16 @@ Each folder in [examples/](examples/) holds an OSIF file, its document as JSON, 
 | [break](examples/break/) | A drum break sliced one region per key, a second instrument sharing the slices, and a reversed slice (A.2) |
 | [saw-cycle](examples/saw-cycle/) | A single-cycle waveform with its root at sample rate divided by cycle length (A.3) |
 | [tone](examples/tone/) | A test tone used by the renderer's tests |
+| [core-demos](examples/core-demos/) | One instrument for each audible parameter of the core feature set, with the notes that demonstrate it in `demos.json`. Every release attaches them rendered to Ogg Vorbis, with the instrument file |
+
+The core demos' audio is synthesised by [examples/core-demos/gen](examples/core-demos/gen/). After a change to `core-demos.json`, rebuild the file and render the demos:
+
+```sh
+go run ./examples/core-demos/gen
+go build -o osif-render ./cmd/osif-render
+python3 .github/scripts/render_demos.py ./osif-render examples/core-demos/core-demos.osif.flac \
+    examples/core-demos/demos.json demos/    # needs oggenc, from vorbis-tools
+```
 
 ## Validating a document
 
@@ -117,3 +127,5 @@ Implementation choices where the draft leaves room:
 ## Releases
 
 Releases are git tags named `vMAJOR.MINOR.PATCH` on `main`; the first is [v0.1.0](https://github.com/thetanil/osif/releases/tag/v0.1.0). A released version never changes: any later change, however small, is released under a new version number.
+
+Pushing an annotated tag `vMAJOR.MINOR.PATCH` on a commit of `main` whose CI passed runs [the release workflow](.github/workflows/release.yml). It checks that `schema/osif-MAJOR.MINOR.PATCH.schema.json` exists, renders the core demos and creates the GitHub release with an Ogg file for each demo and `core-demos.osif.flac`. The workflow refuses a tag that already has a release. v0.1.0 was tagged before the workflow existed, so it has no demos attached. CI uploads the same files as the `core-demos` artifact on every pull request, so the demos can be heard before a release.
