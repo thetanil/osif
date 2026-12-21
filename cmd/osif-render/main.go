@@ -52,6 +52,7 @@ func run() error {
 		trace     = flag.String("trace", "", "write control values as JSON test vectors to this file")
 		traceRate = flag.Float64("trace-rate", 100, "control rate of -trace, in Hz")
 		info      = flag.Bool("info", false, "print the file's instruments and regions, and exit")
+		noDeclick = flag.Bool("no-declick", false, "write the frames and gains exactly, without the smoothing that stops voices clicking")
 		notes     noteFlags
 	)
 	flag.Var(&notes, "note", "note as key[:velocity[:start[:duration]]], times in beats (repeatable; default duration 1 beat)")
@@ -109,6 +110,7 @@ func run() error {
 
 	res, err := render.Render(f, *instID, list, render.Options{
 		Tempo: bpm, SampleRate: *rate, MaxTail: *tail, TraceRate: traceRateIf(*trace, *traceRate),
+		NoDeclick: *noDeclick,
 	})
 	if err != nil {
 		return err

@@ -1,0 +1,75 @@
+name: Release
+
+# Publishes a GitHub release for a new version tag, with the core demos
+# rendered to Ogg Vorbis and the instrument file they were rendered from.
+#
+# A released version is frozen (CLAUDE.md), so this workflow only ever
+# creates a release. It stops without changing anything when a release for
+# the tag already exists, and it never moves or re-creates a tag.
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Release ${{ github.ref_name }}
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Check the tag
+        run: |
+          fail() { echo "::error::$1"; exit 1; }
+          [[ "$TAG" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)$ ]] || fail "$TAG is not named vMAJOR.MINOR.PATCH"
+          version="${TAG#v}"
+
+          [ "$(git cat-file -t "refs/tags/$TAG")" = tag ] || fail "$TAG is a lightweight tag; release tags are annotated"
+
+          git fetch --quiet origin main
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || fail "$TAG is not on main"
+
+          [ -f "schema/osif-$version.schema.json" ] ||
+            fail "schema/osif-$version.schema.json does not exist: bump the version in the spec and schema before tagging $TAG"
+
+          passed=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&status=success" --jq .total_count)
+          [ "$passed" -gt 0 ] || fail "CI has not passed on $GITHUB_SHA"
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            fail "A release for $TAG already exists, and a released version never changes"
+          fi
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - name: Install oggenc
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q vorbis-tools
+
+      - name: Render the core demos
+        run: |
+          go build -o "$RUNNER_TEMP/osif-render" ./cmd/osif-render
+          python3 .github/scripts/render_demos.py "$RUNNER_TEMP/osif-render" \
+            examples/core-demos/core-demos.osif.flac examples/core-demos/demos.json "$RUNNER_TEMP/demos"
+          cp examples/core-demos/core-demos.osif.flac "$RUNNER_TEMP/demos/"
+
+      - name: Create the release
+        run: |
+          gh release create "$TAG" --verify-tag --title "OSIF $TAG" --generate-notes \
+            --notes-file "$RUNNER_TEMP/demos/DEMOS.md" \
+            "$RUNNER_TEMP"/demos/*.ogg "$RUNNER_TEMP/demos/core-demos.osif.flac"

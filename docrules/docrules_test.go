@@ -17,7 +17,9 @@ func TestValidDocuments(t *testing.T) {
 	paths, _ := filepath.Glob(filepath.Join(validDir, "*.json"))
 	examples, _ := filepath.Glob("../examples/*/*.json")
 	for _, p := range examples {
-		if filepath.Base(p) != "notes.json" {
+		// Each example's document is named after its folder; the other JSON
+		// files there hold notes for the renderer.
+		if filepath.Base(p) == filepath.Base(filepath.Dir(p))+".json" {
 			paths = append(paths, p)
 		}
 	}

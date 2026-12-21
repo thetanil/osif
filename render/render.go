@@ -5,6 +5,9 @@
 // Its audio output is informative. Interpolation, resampling and the pan law
 // are implementation-defined; this renderer uses linear interpolation and a
 // balance pan law (unity at centre).
+//
+// The audio is also declicked, which the control values and traces are not:
+// see Declick.
 package render
 
 import (
@@ -36,6 +39,10 @@ type Options struct {
 	MaxTail float64
 	// TraceRate, when above zero, records control values at this rate in Hz.
 	TraceRate float64
+	// NoDeclick turns off the smoothing described at Declick, so the output
+	// holds exactly the frames sections 5 and 7 play, at exactly the gains of
+	// the control values. A voice can then click where it starts and stops.
+	NoDeclick bool
 }
 
 // Result is a rendered instrument.
@@ -62,6 +69,40 @@ const DefaultTempo = 125
 // seconds: a linear ramp from 1 to 0 that starts at the cutting note-on
 // (section 7).
 const CutFade = 0.005
+
+// Declick is the time scale, in seconds, of the smoothing the renderer adds to
+// its audio so that no voice clicks, whatever the file asks for:
+//
+//   - The gain of each output channel follows its control value through two
+//     one-pole low-pass filters in series, each with a time constant of a
+//     third of Declick. A step in gain then becomes an S-shaped curve that
+//     is 99% complete after about 2.2 Declick, with no corner at either
+//     end. So a voice starts from silence, a jump in a volume or pan
+//     envelope becomes a smooth ramp, and the corners of linear ramps such
+//     as the cut fade are rounded off.
+//   - A voice that would stop while it still sounds, at note-off with no
+//     fadeout and no release stage, fades out over Declick instead. The
+//     voice has ended (section 7): it no longer counts toward maxVoices and
+//     its trace stops; only its sound is finished.
+//   - A voice that reaches the end of its region with no loop, including a
+//     reversed or one-shot region, fades out over the last 2 Declick of it,
+//     along an S-shaped curve.
+//   - Pitch moves at most an octave in Declick, so a step in a pitch LFO,
+//     such as a square or random shape, bends the waveform instead of
+//     putting a corner in it.
+//   - A ping-pong loop slows to a stop and turns back over Declick, instead
+//     of reversing at once, which would put a corner in the waveform.
+//
+// None of this changes a control value: the trace is the same with or
+// without it.
+const Declick = 0.002
+
+// GainTimeConstant is the time constant of each of the two filters that
+// smooth a voice's gain (Declick).
+const GainTimeConstant = Declick / 3
+
+// silent is the gain below which a fading voice is finished: -120 dB.
+const silent = 1e-6
 
 type rtMod struct {
 	index  int
@@ -91,20 +132,30 @@ type voice struct {
 	cut       bool    // cut by the voice limit and fading out
 	cutT      float64 // seconds after note-on when the voice was cut
 	endsAtOff bool
+	// Audio only, see Declick.
+	fading    bool       // ended, and fading out its sound
+	turned    bool       // has turned at the end of a ping-pong loop
+	gain      [2]float64 // smoothed gain of the left and right outputs
+	gain1     [2]float64 // the first of the two filters that smooth gain
+	cents     float64    // smoothed pitch modulation
+	sounding  bool       // has rendered a sample
 	mods      []rtMod
 	trace     *VoiceTrace
 	nextTrace int64
 }
 
 type renderer struct {
-	f        *osif.File
-	inst     *osif.Instrument
-	instPath string
-	bpm      float64
-	outRate  float64
-	fadeout  float64 // seconds; 0 means none
-	supMods  []int   // indices of supported modulators
-	opt      Options
+	f         *osif.File
+	inst      *osif.Instrument
+	instPath  string
+	bpm       float64
+	outRate   float64
+	fadeout   float64 // seconds; 0 means none
+	declick   float64 // Declick in output samples, or 0 with Options.NoDeclick
+	smooth    float64 // coefficient of each gain filter: 1 means no smoothing
+	centsSlew float64 // largest change of pitch in one sample, in cents
+	supMods   []int   // indices of supported modulators
+	opt       Options
 }
 
 // Render plays notes on the instrument with the given id.
@@ -141,6 +192,12 @@ func Render(f *osif.File, instrumentID string, notes []Note, opt Options) (*Resu
 		opt.MaxTail = 10
 	}
 	r.opt = opt
+	r.declick = Declick * r.outRate
+	r.smooth = 1 - math.Exp(-1/(GainTimeConstant*r.outRate))
+	r.centsSlew = 1200 / r.declick
+	if opt.NoDeclick {
+		r.declick, r.smooth, r.centsSlew = 0, 1, math.Inf(1)
+	}
 	if inst.Voice != nil && inst.Voice.Fadeout != nil {
 		r.fadeout = inst.Voice.Fadeout.Sec(r.bpm)
 	}
@@ -253,7 +310,7 @@ func (r *renderer) run(notes []Note, tr *Trace) [][]float64 {
 					for _, a := range active {
 						if !a.done {
 							live = append(live, a)
-							if !a.cut {
+							if !a.cut && !a.fading {
 								n++
 							}
 						}
@@ -263,7 +320,7 @@ func (r *renderer) run(notes []Note, tr *Trace) [][]float64 {
 						if n < limit {
 							break
 						}
-						if !a.cut {
+						if !a.cut && !a.fading {
 							a.cut = true
 							a.cutT = float64(i-a.start) / r.outRate
 							n--
@@ -370,7 +427,7 @@ func (r *renderer) noteOff(v *voice, i int64) {
 		v.trace.NoteOff = &rt
 	}
 	if v.endsAtOff {
-		v.done = true
+		v.fading = true // the voice ends here; its sound fades over Declick
 	}
 }
 
@@ -411,9 +468,9 @@ func (r *renderer) frame(v *voice, i int64) int64 {
 	return v.region.Start + i
 }
 
-func (r *renderer) read(v *voice, ch int) float64 {
-	i0 := int64(math.Floor(v.pos))
-	frac := v.pos - float64(i0)
+func (r *renderer) read(v *voice, pos float64, ch int) float64 {
+	i0 := int64(math.Floor(pos))
+	frac := pos - float64(i0)
 	i1 := i0 + 1
 	if v.loop != nil && !v.loop.PingPong() && i1 == v.loop.End {
 		i1 = v.loop.Start
@@ -426,29 +483,88 @@ func (r *renderer) read(v *voice, ch int) float64 {
 	return s0 + (s1-s0)*frac
 }
 
+// readPos is where the voice reads its region. It is v.pos, except near the
+// turning points of a ping-pong loop: there the reading position slows to a
+// stop and turns back smoothly over Declick, rather than reversing at once.
+// Over the last w frames before a turning point at distance d, the position
+// is moved to (d² + w²) / 2w from it, which meets d with the same slope at
+// d = w and stops w/2 short of the turning point.
+func (r *renderer) readPos(v *voice) float64 {
+	l := v.loop
+	if l == nil || !l.PingPong() {
+		return v.pos
+	}
+	lo, hi := float64(l.Start), float64(l.End-1)
+	w := math.Min(r.declick*v.baseStep, (hi-lo)/4)
+	if w <= 0 {
+		return v.pos
+	}
+	ease := func(d float64) float64 { return (d*d + w*w) / (2 * w) }
+	switch {
+	case v.pos > hi-w && v.pos <= hi:
+		return hi - ease(hi-v.pos)
+	case v.turned && v.pos >= lo && v.pos < lo+w:
+		return lo + ease(v.pos-lo)
+	}
+	return v.pos
+}
+
 // step renders one output sample of a voice. It reports whether the voice
 // still sounded at this sample.
 func (r *renderer) step(v *voice, i int64, out [][]float64) bool {
 	t := float64(i-v.start) / r.outRate
 	vol, pan, cents, envDone := r.controls(v, t)
-	if v.trace != nil && i >= v.nextTrace {
-		v.trace.add(t, v, vol, pan, cents)
-		v.nextTrace = v.start + int64(math.Round(float64(len(v.trace.Points))*r.outRate/r.opt.TraceRate))
+	if !v.fading {
+		if v.trace != nil && i >= v.nextTrace {
+			v.trace.add(t, v, vol, pan, cents)
+			v.nextTrace = v.start + int64(math.Round(float64(len(v.trace.Points))*r.outRate/r.opt.TraceRate))
+		}
+		if envDone || (v.released && r.fadeout > 0 && t-v.relT >= r.fadeout-timeEps) ||
+			(v.cut && t-v.cutT >= CutFade-timeEps) {
+			// The voice has ended. Its gain is at or near 0, and any rest
+			// fades over Declick.
+			v.fading = true
+		}
 	}
-	if envDone || (v.released && r.fadeout > 0 && t-v.relT >= r.fadeout-timeEps) ||
-		(v.cut && t-v.cutT >= CutFade-timeEps) {
+
+	// Each output gain follows its target through two one-pole filters.
+	target := [2]float64{vol * math.Min(1, 1-pan), vol * math.Min(1, 1+pan)}
+	if v.fading {
+		target = [2]float64{}
+	}
+	for c := range v.gain {
+		v.gain1[c] += r.smooth * (target[c] - v.gain1[c])
+		v.gain[c] += r.smooth * (v.gain1[c] - v.gain[c])
+	}
+	if v.fading && max(v.gain[0], v.gain[1], v.gain1[0], v.gain1[1]) < silent {
 		v.done = true
 		return false
 	}
-	l := r.read(v, 0)
+
+	// Pitch follows its target at a limited rate too, so a step in pitch
+	// bends the waveform instead of putting a corner in it.
+	if v.sounding {
+		cents = v.cents + math.Max(-r.centsSlew, math.Min(r.centsSlew, cents-v.cents))
+	}
+	v.cents, v.sounding = cents, true
+	speed := v.baseStep * math.Exp2(cents/1200)
+	end := 1.0
+	if v.loop == nil && r.declick > 0 {
+		// Fade over the last 2 Declick before the region runs out.
+		left := (float64(v.regLen-1) - v.pos) / speed
+		x := math.Max(0, math.Min(1, left/(2*r.declick)))
+		end = x * x * (3 - 2*x)
+	}
+	pos := r.readPos(v)
+	l := r.read(v, pos, 0)
 	rr := l
 	if r.f.Channels == 2 {
-		rr = r.read(v, 1)
+		rr = r.read(v, pos, 1)
 	}
-	out[0][i] += l * vol * math.Min(1, 1-pan)
-	out[1][i] += rr * vol * math.Min(1, 1+pan)
+	out[0][i] += l * v.gain[0] * end
+	out[1][i] += rr * v.gain[1] * end
 
-	v.pos += v.dir * v.baseStep * math.Exp2(cents/1200)
+	v.pos += v.dir * speed
 	r.advanceLoop(v)
 	return true
 }
@@ -480,6 +596,7 @@ func (r *renderer) advanceLoop(v *voice) {
 		case v.dir > 0 && v.pos > hi:
 			v.pos = 2*hi - v.pos
 			v.dir = -1
+			v.turned = true
 		case v.dir < 0 && v.pos < lo:
 			v.pos = 2*lo - v.pos
 			v.dir = 1

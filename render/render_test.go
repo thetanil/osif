@@ -42,8 +42,11 @@ func played(ch []float64) []int {
 	return out
 }
 
+// render renders with no declicking, so tests can read back the frames that
+// play and their gains exactly. Tests of the declicking call Render.
 func render(t *testing.T, f *osif.File, notes []Note, opt Options) *Result {
 	t.Helper()
+	opt.NoDeclick = true
 	if opt.SampleRate == 0 {
 		opt.SampleRate = rate
 	}
