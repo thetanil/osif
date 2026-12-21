@@ -22,6 +22,7 @@ Cases also use the files in [../examples/](../examples/) with their notes files.
 | --- | --- |
 | `points-sustain` | Sustain point, release after and before the sustain point, fadeout, velocity scaling of volume |
 | `points-sustain-48k` | The same notes rendered at 48 kHz and traced at 200 Hz |
+| `points-sustain-pair` | A sustain pair `[2, 2]` is a sustain point: the `points-sustain` notes give the same values as the index `2` |
 | `points-loops` | A sustain loop on volume with partial depth, and a loop on pan that runs before and after note-off |
 | `points-beats` | Point times in beats at the instrument's reference tempo, 90 BPM |
 | `points-beats-tempo` | The same notes with the tempo given as 150 BPM, which overrides the reference tempo |

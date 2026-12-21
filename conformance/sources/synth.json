@@ -232,6 +232,23 @@
         { "id": "depth", "type": "tracking", "target": "mod.amount", "of": "trem", "amount": 1,
           "source": "note", "in": [36, 96], "out": [0, 1] }
       ]
+    },
+    {
+      "id": "points-sustain-pair",
+      "name": "The points-sustain instrument with its sustain point written as the pair [2, 2]",
+      "volume": 0.8,
+      "keymap": [{ "keys": [0, 127], "region": "looped" }],
+      "voice": { "maxVoices": 0, "fadeout": { "seconds": 0.25 }, "velocityAmount": 0.5 },
+      "modulators": [
+        { "id": "env", "type": "points", "target": "volume", "amount": 1,
+          "points": [
+            { "time": { "seconds": 0 }, "value": 0 },
+            { "time": { "seconds": 0.05 }, "value": 1 },
+            { "time": { "seconds": 0.3 }, "value": 0.6 },
+            { "time": { "seconds": 0.8 }, "value": 0 }
+          ],
+          "sustain": [2, 2] }
+      ]
     }
   ]
 }

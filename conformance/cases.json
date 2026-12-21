@@ -62,6 +62,36 @@
       ]
     },
     {
+      "name": "points-sustain-pair",
+      "description": "A sustain pair [2, 2] is a sustain point: the same notes as points-sustain give the same values",
+      "file": "sources/synth.osif.flac",
+      "instrument": "points-sustain-pair",
+      "sampleRate": 8000,
+      "controlRate": 100,
+      "notes": [
+        {
+          "key": 60,
+          "velocity": 1,
+          "start": {
+            "seconds": 0
+          },
+          "duration": {
+            "seconds": 1
+          }
+        },
+        {
+          "key": 72,
+          "velocity": 0.25,
+          "start": {
+            "seconds": 0.5
+          },
+          "duration": {
+            "seconds": 0.2
+          }
+        }
+      ]
+    },
+    {
       "name": "points-loops",
       "description": "A sustain loop on volume with partial depth, and a loop on pan that runs before and after note-off",
       "file": "sources/synth.osif.flac",
