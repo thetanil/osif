@@ -37,7 +37,9 @@ JSON Schema cannot compare values across objects or within arrays, so a writer o
 - Keymap ranges have `low <= high` and do not overlap.
 - Each key appears at most once in `tuning.frequencies`.
 - Point envelope times increase strictly.
-- `sustain` and `loop` indices lie within `points`, and a `loop` pair has `i < j`.
+- `sustain` and `loop` indices lie within `points`.
+- A `sustain` pair `[i, j]` has `i <= j`: a sustain loop's start must not come after its end. A pair with `i` equal to `j` is a sustain point and means the same as the single index `i` (section 9.4).
+- A `loop` pair has `i < j`.
 - `meta.license` is a valid SPDX license expression. The schema only requires a non-empty string.
 - `meta.tags` entries are lowercase. The schema rejects only ASCII capitals.
 - `meta.url` is a URI. The schema marks it with `format: uri`, which most validators don't enforce by default.
