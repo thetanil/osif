@@ -1,10 +1,11 @@
 // Package render is the OSIF reference renderer (section 11): it renders notes
-// played on one instrument offline to PCM. It implements the core feature set
-// of section 1 and reports every feature above the core that it ignores.
+// played on one instrument offline to PCM. It implements every feature of
+// version 0.1, the core of section 1 and the feature level above it.
 //
-// Its audio output is informative. Interpolation, resampling and the pan law
-// are implementation-defined; this renderer uses linear interpolation and a
-// balance pan law (unity at centre).
+// Its audio output is informative. Interpolation, resampling, the pan law and
+// the filter response are implementation-defined; this renderer uses linear
+// interpolation, a balance pan law (unity at centre) and the state-variable
+// filter described at MaxFilterQ.
 //
 // The audio is also declicked, which the control values and traces are not:
 // see Declick.
@@ -50,8 +51,10 @@ type Result struct {
 	SampleRate int
 	// Channels holds the left and right output.
 	Channels [][]float64
-	// Ignored lists features above the core that were not rendered, each as a
-	// JSON Pointer into the document with a reason.
+	// Ignored lists features that were not rendered, each as a JSON Pointer
+	// into the document with a reason. The renderer implements every feature
+	// of version 0.1, so it is empty; it is kept so that the test vectors
+	// keep their shape.
 	Ignored []Ignored
 	Trace   *Trace
 }
@@ -92,6 +95,8 @@ const CutFade = 0.005
 //     putting a corner in it.
 //   - A ping-pong loop slows to a stop and turns back over Declick, instead
 //     of reversing at once, which would put a corner in the waveform.
+//   - A filter's cutoff and resonance follow their control values through
+//     a one-pole filter with the time constant GainTimeConstant.
 //
 // None of this changes a control value: the trace is the same with or
 // without it.
@@ -110,6 +115,23 @@ type rtMod struct {
 	target string
 	amount float64
 	m      modulator
+	// amountBy and rateBy index the voice's modulators whose target is
+	// mod.amount or mod.rate of this one (section 9.1).
+	amountBy, rateBy []int
+	// A modulator with mod.rate modulators runs on its own clock, tau, which
+	// advances by the rate factor each second. Every other modulator runs on
+	// the time since note-on.
+	timed bool
+	tau   float64
+	val   float64 // v at the current sample
+}
+
+// localT is the modulator's time at t seconds after note-on.
+func (m *rtMod) localT(t float64) float64 {
+	if m.timed {
+		return m.tau
+	}
+	return t
 }
 
 type voice struct {
@@ -117,9 +139,10 @@ type voice struct {
 	note      Note
 	region    *osif.Region
 	regLen    int64
-	loop      *osif.Loop
-	start     int64 // output sample of note-on
-	offAt     int64 // output sample of note-off
+	loop      *osif.Loop // the loop playing now: sustainLoop until note-off, then loop
+	inSustain bool       // playing in the region's sustain loop
+	start     int64      // output sample of note-on
+	offAt     int64      // output sample of note-off
 	keyHz     float64
 	velFactor float64 // velocity scaling of volume (section 7)
 	ratio     float64 // key ratio before pitch modulation
@@ -139,6 +162,7 @@ type voice struct {
 	gain1     [2]float64 // the first of the two filters that smooth gain
 	cents     float64    // smoothed pitch modulation
 	sounding  bool       // has rendered a sample
+	filter    [2]filterState
 	mods      []rtMod
 	trace     *VoiceTrace
 	nextTrace int64
@@ -150,11 +174,12 @@ type renderer struct {
 	instPath  string
 	bpm       float64
 	outRate   float64
-	fadeout   float64 // seconds; 0 means none
-	declick   float64 // Declick in output samples, or 0 with Options.NoDeclick
-	smooth    float64 // coefficient of each gain filter: 1 means no smoothing
-	centsSlew float64 // largest change of pitch in one sample, in cents
-	supMods   []int   // indices of supported modulators
+	fadeout   float64      // seconds; 0 means none
+	declick   float64      // Declick in output samples, or 0 with Options.NoDeclick
+	smooth    float64      // coefficient of each gain filter: 1 means no smoothing
+	centsSlew float64      // largest change of pitch in one sample, in cents
+	filter    *osif.Filter // nil when the instrument has none, or it is off
+	tuning    *osif.Tuning
 	opt       Options
 }
 
@@ -212,61 +237,18 @@ func Render(f *osif.File, instrumentID string, notes []Note, opt Options) (*Resu
 			return nil, errors.New("note start and duration must not be negative")
 		}
 	}
+	if r.filter, err = inst.FilterSettings(); err != nil {
+		return nil, err
+	}
+	if r.tuning, err = inst.TuningSettings(); err != nil {
+		return nil, err
+	}
 	res := &Result{SampleRate: opt.SampleRate}
-	res.Ignored = r.checkSupport()
 	if opt.TraceRate > 0 {
 		res.Trace = r.newTrace()
 	}
 	res.Channels = r.run(notes, res.Trace)
 	return res, nil
-}
-
-// checkSupport decides which features to render and lists the rest.
-func (r *renderer) checkSupport() []Ignored {
-	var ig []Ignored
-	add := func(path, reason string) { ig = append(ig, Ignored{r.instPath + path, reason}) }
-	in := r.inst
-	if len(in.Tuning) > 0 && string(in.Tuning) != "null" {
-		add("/tuning", "tuning map is above the core; keys use 12-TET with key 69 at 440 Hz")
-	}
-	if len(in.Filter) > 0 && string(in.Filter) != "null" {
-		var mode struct {
-			Mode string `json:"mode"`
-		}
-		_ = jsonUnmarshal(in.Filter, &mode)
-		if mode.Mode != "" && mode.Mode != "off" {
-			add("/filter", "filter is above the core")
-		}
-	}
-	seen := map[string]bool{}
-	for _, e := range in.Keymap {
-		reg := r.f.Doc.Region(e.Region)
-		if reg != nil && reg.SustainLoop != nil && !seen[reg.ID] {
-			seen[reg.ID] = true
-			for i := range r.f.Doc.Regions {
-				if r.f.Doc.Regions[i].ID == reg.ID {
-					ig = append(ig, Ignored{fmt.Sprintf("/regions/%d/sustainLoop", i), "sustain loops on regions are above the core"})
-				}
-			}
-		}
-	}
-	pitchLFO := false
-	for i := range in.Modulators {
-		m := &in.Modulators[i]
-		p := fmt.Sprintf("/modulators/%d", i)
-		switch {
-		case (m.Type == "points" || m.Type == "ahd" || m.Type == "adsr") && (m.Target == "volume" || m.Target == "pan"):
-			r.supMods = append(r.supMods, i)
-		case m.Type == "lfo" && m.Target == "pitch" && !pitchLFO:
-			pitchLFO = true
-			r.supMods = append(r.supMods, i)
-		case m.Type == "lfo" && m.Target == "pitch":
-			add(p, "only one LFO on pitch is in the core")
-		default:
-			add(p, fmt.Sprintf("%s modulator on %s is above the core", m.Type, m.Target))
-		}
-	}
-	return ig
 }
 
 func (r *renderer) run(notes []Note, tr *Trace) [][]float64 {
@@ -374,7 +356,10 @@ func (r *renderer) newVoice(n Note, noteIndex uint32, at, off int64) *voice {
 		start:     at,
 		offAt:     off,
 		dir:       1,
-		keyHz:     osif.KeyHz12TET(n.Key, 0),
+		keyHz:     r.tuning.KeyHz(n.Key),
+	}
+	if reg.SustainLoop != nil && !reg.OneShot {
+		v.loop, v.inSustain = reg.SustainLoop, true
 	}
 	a := r.inst.VelocityAmount()
 	v.velFactor = 1 - a + a*n.Velocity
@@ -388,7 +373,9 @@ func (r *renderer) newVoice(n Note, noteIndex uint32, at, off int64) *voice {
 	v.baseStep = v.ratio * float64(r.f.SampleRate) / r.outRate
 	transport := float64(at) / r.outRate
 	hasRelease := false
-	for _, mi := range r.supMods {
+	seed := r.inst.SeedOrDefault()
+	byID := map[string]int{}
+	for mi := range r.inst.Modulators {
 		m := &r.inst.Modulators[mi]
 		var rt modulator
 		switch m.Type {
@@ -399,12 +386,28 @@ func (r *renderer) newVoice(n Note, noteIndex uint32, at, off int64) *voice {
 		case "adsr":
 			rt = newADSR(m, r.bpm, reg.OneShot)
 		case "lfo":
-			rt = newLFO(m, r.bpm, m.Target == "volume", transport, r.inst.SeedOrDefault(), noteIndex, uint32(mi))
+			rt = newLFO(m, r.bpm, osif.UnipolarTarget(m.Target), transport, seed, noteIndex, uint32(mi))
+		case "tracking":
+			rt = newTracking(m, n)
+		case "random":
+			rt = newRandom(m, seed, noteIndex, uint32(mi))
 		}
 		if m.Target == "volume" && rt.hasRelease() {
 			hasRelease = true
 		}
+		byID[m.ID] = len(v.mods)
 		v.mods = append(v.mods, rtMod{index: mi, id: m.ID, target: m.Target, amount: m.Amount, m: rt})
+	}
+	for i, m := range v.mods {
+		of, ok := byID[r.inst.Modulators[m.index].Of]
+		switch {
+		case !ok:
+		case m.target == "mod.amount":
+			v.mods[of].amountBy = append(v.mods[of].amountBy, i)
+		case m.target == "mod.rate":
+			v.mods[of].rateBy = append(v.mods[of].rateBy, i)
+			v.mods[of].timed = true
+		}
 	}
 	v.endsAtOff = !reg.OneShot && r.fadeout == 0 && !hasRelease
 	if r.opt.TraceRate > 0 {
@@ -419,8 +422,12 @@ func (r *renderer) noteOff(v *voice, i int64) {
 	}
 	v.released = true
 	v.relT = float64(i-v.start) / r.outRate
-	for _, m := range v.mods {
-		m.m.release(v.relT)
+	for k := range v.mods {
+		m := &v.mods[k]
+		m.m.release(m.localT(v.relT))
+	}
+	if v.inSustain {
+		r.leaveSustainLoop(v)
 	}
 	if v.trace != nil {
 		rt := v.relT
@@ -431,33 +438,103 @@ func (r *renderer) noteOff(v *voice, i int64) {
 	}
 }
 
-// controls evaluates every target at t seconds after note-on.
-func (r *renderer) controls(v *voice, t float64) (vol, pan, cents float64, envDone bool) {
-	vol = r.inst.VolumeOrDefault() * v.region.GainOrDefault() * v.velFactor
-	pan = r.inst.Pan + v.region.Pan
-	for _, m := range v.mods {
-		x := m.m.value(t)
-		switch m.target {
-		case "volume":
-			f := 1 - m.amount + m.amount*x
-			vol *= f
-			if f == 0 && m.m.finished(t) {
-				envDone = true // a volume envelope finished at zero
-			}
-		case "pan":
-			pan += m.amount * x
-		case "pitch":
-			cents += m.amount * x
+// ctl holds the targets of a voice after combination (section 9.2).
+type ctl struct {
+	vol, pan, cents float64
+	cutoff, res     float64 // filter cutoff in Hz and resonance; 0 without a filter
+	envDone         bool    // a volume envelope finished at zero
+}
+
+// controls evaluates every target at t seconds after note-on. It is called
+// once for each output sample of the voice, in order, since it also advances
+// the clocks of modulators whose rate is modulated.
+func (r *renderer) controls(v *voice, t float64) (c ctl) {
+	c.vol = r.inst.VolumeOrDefault() * v.region.GainOrDefault() * v.velFactor
+	c.pan = r.inst.Pan + v.region.Pan
+	var cutCents float64
+	if r.filter != nil {
+		c.res = r.filter.Resonance
+	}
+	// The modulators of complex modulators first. Their own targets are
+	// never modulated (section 9.1).
+	for k := range v.mods {
+		if m := &v.mods[k]; isModTarget(m.target) {
+			m.val = m.m.value(t)
 		}
 	}
-	pan = math.Max(-1, math.Min(1, pan))
+	for k := range v.mods {
+		m := &v.mods[k]
+		if isModTarget(m.target) {
+			continue
+		}
+		a, rate := m.amount, 1.0
+		for _, j := range m.amountBy {
+			b := &v.mods[j]
+			a *= 1 - b.amount + b.amount*b.val
+		}
+		for _, j := range m.rateBy {
+			b := &v.mods[j]
+			rate *= 1 + (b.amount-1)*b.val
+		}
+		lt := m.localT(t)
+		x := m.m.value(lt)
+		m.val = x
+		switch m.target {
+		case "volume":
+			f := 1 - a + a*x
+			c.vol *= f
+			if f == 0 && m.m.finished(lt) {
+				c.envDone = true // a volume envelope finished at zero
+			}
+		case "pan":
+			c.pan += a * x
+		case "pitch":
+			c.cents += a * x
+		case "cutoff":
+			cutCents += a * x
+		case "resonance":
+			c.res += a * x
+		}
+		if m.timed {
+			m.tau += rate / r.outRate
+		}
+	}
+	c.pan = math.Max(-1, math.Min(1, c.pan))
+	if r.filter != nil {
+		c.cutoff = r.filter.Cutoff.Hz * math.Exp2(cutCents/1200)
+		c.res = math.Max(0, math.Min(1, c.res))
+	} else {
+		c.res = 0
+	}
 	if v.released && r.fadeout > 0 {
-		vol *= math.Max(0, 1-(t-v.relT)/r.fadeout)
+		c.vol *= math.Max(0, 1-(t-v.relT)/r.fadeout)
 	}
 	if v.cut {
-		vol *= math.Max(0, 1-(t-v.cutT)/CutFade)
+		c.vol *= math.Max(0, 1-(t-v.cutT)/CutFade)
 	}
 	return
+}
+
+func isModTarget(target string) bool { return target == "mod.amount" || target == "mod.rate" }
+
+// leaveSustainLoop is note-off on a voice in its region's sustain loop:
+// playback leaves the loop where it is and continues forward, into the
+// region's loop if it has one, or else to the region's end (section 5).
+// Playback that is already past the end of the loop jumps to its start, as in
+// Impulse Tracker.
+func (r *renderer) leaveSustainLoop(v *voice) {
+	v.pos = r.readPos(v) // where the voice reads now, so the audio stays continuous
+	v.dir, v.turned, v.inSustain = 1, false, false
+	v.loop = v.region.Loop
+	if l := v.loop; l != nil {
+		last := float64(l.End)
+		if l.PingPong() {
+			last = float64(l.End - 1)
+		}
+		if v.pos >= last {
+			v.pos = float64(l.Start)
+		}
+	}
 }
 
 // frame returns the stored frame for playback index i of the voice's region.
@@ -513,10 +590,11 @@ func (r *renderer) readPos(v *voice) float64 {
 // still sounded at this sample.
 func (r *renderer) step(v *voice, i int64, out [][]float64) bool {
 	t := float64(i-v.start) / r.outRate
-	vol, pan, cents, envDone := r.controls(v, t)
+	c := r.controls(v, t)
+	vol, pan, cents, envDone := c.vol, c.pan, c.cents, c.envDone
 	if !v.fading {
 		if v.trace != nil && i >= v.nextTrace {
-			v.trace.add(t, v, vol, pan, cents)
+			v.trace.add(t, v, c, r.filter != nil)
 			v.nextTrace = v.start + int64(math.Round(float64(len(v.trace.Points))*r.outRate/r.opt.TraceRate))
 		}
 		if envDone || (v.released && r.fadeout > 0 && t-v.relT >= r.fadeout-timeEps) ||
@@ -560,6 +638,15 @@ func (r *renderer) step(v *voice, i int64, out [][]float64) bool {
 	rr := l
 	if r.f.Channels == 2 {
 		rr = r.read(v, pos, 1)
+	}
+	if r.filter != nil {
+		g, k1, k2 := r.filterCoefs(v, c.cutoff, c.res)
+		l = v.filter[0].process(l, g, k1, k2, r.filter)
+		if r.f.Channels == 2 {
+			rr = v.filter[1].process(rr, g, k1, k2, r.filter)
+		} else {
+			rr = l
+		}
 	}
 	out[0][i] += l * v.gain[0] * end
 	out[1][i] += rr * v.gain[1] * end

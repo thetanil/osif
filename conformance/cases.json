@@ -315,7 +315,7 @@
     },
     {
       "name": "lfo-ramps",
-      "description": "Ramp-up LFO with a rate of half a beat at the reference tempo, 140 BPM",
+      "description": "Ramp-up LFO with a rate of half a beat at the reference tempo, 140 BPM, summed with a second pitch LFO in Hz",
       "file": "sources/synth.osif.flac",
       "instrument": "lfo-ramps",
       "sampleRate": 8000,
@@ -604,7 +604,7 @@
     },
     {
       "name": "above-core",
-      "description": "Filter, cutoff, tracking, random, volume LFO and mod.amount are reported as ignored; only the ADSR is traced",
+      "description": "A 24 dB low-pass filter with an envelope on cutoff, velocity tracking on pan, a random volume offset, and a tremolo whose depth tracks the key through mod.amount",
       "file": "sources/synth.osif.flac",
       "instrument": "above-core",
       "sampleRate": 8000,

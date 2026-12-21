@@ -30,7 +30,7 @@ Cases also use the files in [../examples/](../examples/) with their notes files.
 | `lfo-sine` | Sine LFO with a starting phase and fade-in, retriggered by each note |
 | `lfo-triangle-free` | Free triangle LFO: overlapping voices share the transport's phase |
 | `lfo-square-once` | Square LFO that runs one cycle from its phase and then holds |
-| `lfo-ramps` | Ramp-up LFO with a rate of half a beat at the reference tempo, 140 BPM |
+| `lfo-ramps` | Ramp-up LFO with a rate of half a beat at the reference tempo, 140 BPM, summed with a second pitch LFO in Hz |
 | `lfo-ramps-tempo` | The same note at 100 BPM |
 | `lfo-rampdown` | Ramp-down LFO, once, starting at phase 0.5, with a rate of one beat at 120 BPM |
 | `lfo-random` | Random-shape LFO: each note-on seeds its own generator; the unmapped key 20 still takes noteIndex 2, and notes that start together are numbered in input order |
@@ -38,7 +38,7 @@ Cases also use the files in [../examples/](../examples/) with their notes files.
 | `keymap` | Unpitched, one-shot, reversed, forward loop, ping-pong loop and a one-frame loop, each on its own key range |
 | `voices` | Four overlapping notes on a two-voice limit: each new voice cuts the oldest, which fades out over 5 ms |
 | `mono` | A one-voice limit: each note cuts the last, which fades out over 5 ms |
-| `above-core` | Filter, cutoff, tracking, random, volume LFO and mod.amount are reported as ignored; only the ADSR is traced |
+| `above-core` | A 24 dB low-pass filter with an envelope on cutoff, velocity tracking on pan, a random volume offset, and a tremolo whose depth tracks the key through `mod.amount` |
 | `example-tone` | The tone example with its notes file |
 | `example-glass-keys` | The glass-keys example with its notes file |
 | `example-break` | The break example with its notes file |
@@ -63,7 +63,7 @@ A case in `cases.json` has these fields. Paths are relative to this folder.
 
 An expected file holds `case`, `ignored` and `trace`.
 
-`ignored` lists the features above the core that the reference renderer reports and does not render, each as a JSON Pointer with a reason. An implementation that renders more of the format compares only the traced values.
+`ignored` lists the features the reference renderer reports and does not render, each as a JSON Pointer with a reason. The renderer now renders every feature of version 0.1, so it is always empty.
 
 `trace` holds the instrument, the tempo, the control rate, and one entry per voice in order of note-on:
 
@@ -73,12 +73,12 @@ An expected file holds `case`, `ignored` and `trace`.
 | `key`, `velocity` | The note |
 | `start` | Note-on time in seconds |
 | `noteOff` | Seconds from note-on to note-off. Absent when the voice ended or was cut first, and on one-shot regions |
-| `region`, `frames`, `loop`, `reverse` | The region played, its `[start, end]` in file frames, its loop `[start, end]` in region frames, and whether it is reversed |
-| `keyHz`, `rootHz`, `ratio` | The key's frequency (12-TET, A4 = 440 Hz), the region's root frequency, and the playback ratio before pitch modulation. An unpitched region has a ratio of 1 |
+| `region`, `frames`, `loop`, `sustainLoop`, `reverse` | The region played, its `[start, end]` in file frames, its loop and sustain loop `[start, end]` in region frames, and whether it is reversed |
+| `keyHz`, `rootHz`, `ratio` | The key's frequency under the instrument's `tuning`, or in 12-TET with A4 = 440 Hz when it has none, the region's root frequency, and the playback ratio before pitch modulation. An unpitched region has a ratio of 1 |
 | `modulators` | The `id` of every modulator the voice evaluates, in document order |
 | `points` | Control values at each tick |
 
-Each point has `t`, seconds after note-on, `mods`, the value v of each listed modulator, and `volume`, `pan` and `pitch`, the targets after combination (section 9.2). `volume` includes the instrument volume, region gain, velocity factor and fadeout; `pan` is clamped to -1..+1; `pitch` is in cents.
+Each point has `t`, seconds after note-on, `mods`, the value v of each listed modulator, and `volume`, `pan` and `pitch`, the targets after combination (section 9.2). `volume` includes the instrument volume, region gain, velocity factor and fadeout; `pan` is clamped to -1..+1; `pitch` is in cents. When the instrument has a filter that is not `off`, each point also has `cutoff`, in Hz, and `resonance`, clamped to 0..1.
 
 ## Timing
 

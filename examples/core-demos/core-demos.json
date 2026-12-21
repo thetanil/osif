@@ -150,6 +150,43 @@
       "pitched": false,
       "oneShot": true,
       "pan": 0.3
+    },
+    {
+      "id": "saw",
+      "name": "Sawtooth, 110 cycles looped forward",
+      "start": 314034,
+      "end": 336034,
+      "root": {
+        "hz": 220.5
+      },
+      "loop": {
+        "start": 0,
+        "end": 22000
+      }
+    },
+    {
+      "id": "noise",
+      "name": "White noise, looped",
+      "start": 336034,
+      "end": 380134,
+      "pitched": false,
+      "loop": {
+        "start": 0,
+        "end": 44100
+      }
+    },
+    {
+      "id": "string",
+      "name": "Bowed string, sustain loop on its steady part",
+      "start": 380134,
+      "end": 490134,
+      "root": {
+        "hz": 220.5
+      },
+      "sustainLoop": {
+        "start": 33000,
+        "end": 55000
+      }
     }
   ],
   "instruments": [
@@ -1066,6 +1103,787 @@
       "referenceTempo": {
         "bpm": 120
       }
+    },
+    {
+      "id": "filter-lowpass",
+      "name": "Low-pass filter, 12 dB",
+      "keymap": [
+        {
+          "keys": [
+            0,
+            127
+          ],
+          "region": "saw"
+        }
+      ],
+      "voice": {
+        "maxVoices": 1
+      },
+      "filter": {
+        "mode": "lowpass",
+        "cutoff": {
+          "hz": 700
+        },
+        "resonance": 0.4
+      },
+      "modulators": [
+        {
+          "id": "amp",
+          "type": "adsr",
+          "target": "volume",
+          "amount": 1,
+          "attack": {
+            "seconds": 0.005
+          },
+          "decay": {
+            "seconds": 0
+          },
+          "sustain": 1,
+          "release": {
+            "seconds": 0.2
+          }
+        }
+      ],
+      "referenceTempo": {
+        "bpm": 120
+      }
+    },
+    {
+      "id": "filter-highpass",
+      "name": "High-pass filter, 24 dB",
+      "keymap": [
+        {
+          "keys": [
+            0,
+            127
+          ],
+          "region": "saw"
+        }
+      ],
+      "voice": {
+        "maxVoices": 1
+      },
+      "filter": {
+        "mode": "highpass",
+        "cutoff": {
+          "hz": 2500
+        },
+        "resonance": 0.2,
+        "slope": 24
+      },
+      "modulators": [
+        {
+          "id": "amp",
+          "type": "adsr",
+          "target": "volume",
+          "amount": 1,
+          "attack": {
+            "seconds": 0.005
+          },
+          "decay": {
+            "seconds": 0
+          },
+          "sustain": 1,
+          "release": {
+            "seconds": 0.2
+          }
+        }
+      ],
+      "referenceTempo": {
+        "bpm": 120
+      }
+    },
+    {
+      "id": "filter-bandpass",
+      "name": "Band-pass filter tracking the key",
+      "volume": 1,
+      "keymap": [
+        {
+          "keys": [
+            0,
+            127
+          ],
+          "region": "noise"
+        }
+      ],
+      "voice": {
+        "maxVoices": 1,
+        "fadeout": {
+          "seconds": 0.2
+        }
+      },
+      "filter": {
+        "mode": "bandpass",
+        "cutoff": {
+          "hz": 110
+        },
+        "resonance": 1,
+        "slope": 24
+      },
+      "modulators": [
+        {
+          "id": "keytrack",
+          "type": "tracking",
+          "target": "cutoff",
+          "amount": 6000,
+          "source": "note",
+          "in": [
+            45,
+            105
+          ],
+          "out": [
+            0,
+            1
+          ]
+        }
+      ],
+      "referenceTempo": {
+        "bpm": 120
+      }
+    },
+    {
+      "id": "filter-notch",
+      "name": "Notch filter swept by an LFO",
+      "keymap": [
+        {
+          "keys": [
+            0,
+            127
+          ],
+          "region": "noise"
+        }
+      ],
+      "voice": {
+        "maxVoices": 1,
+        "fadeout": {
+          "seconds": 0.3
+        }
+      },
+      "filter": {
+        "mode": "notch",
+        "cutoff": {
+          "hz": 250
+        },
+        "resonance": 0,
+        "slope": 24
+      },
+      "modulators": [
+        {
+          "id": "sweep",
+          "type": "lfo",
+          "target": "cutoff",
+          "amount": 3600,
+          "shape": "sine",
+          "rate": {
+            "hz": 0.4
+          },
+          "phase": 0.75
+        }
+      ],
+      "referenceTempo": {
+        "bpm": 120
+      }
+    },
+    {
+      "id": "cutoff-envelope",
+      "name": "Envelope on cutoff",
+      "volume": 0.7,
+      "keymap": [
+        {
+          "keys": [
+            0,
+            127
+          ],
+          "region": "saw"
+        }
+      ],
+      "voice": {
+        "maxVoices": 1
+      },
+      "filter": {
+        "mode": "lowpass",
+        "cutoff": {
+          "hz": 150
+        },
+        "resonance": 0.6,
+        "slope": 24
+      },
+      "modulators": [
+        {
+          "id": "amp",
+          "type": "adsr",
+          "target": "volume",
+          "amount": 1,
+          "attack": {
+            "seconds": 0.005
+          },
+          "decay": {
+            "seconds": 0
+          },
+          "sustain": 1,
+          "release": {
+            "seconds": 0.15
+          }
+        },
+        {
+          "id": "cut",
+          "type": "adsr",
+          "target": "cutoff",
+          "amount": 4800,
+          "attack": {
+            "seconds": 0.005
+          },
+          "decay": {
+            "seconds": 0.35
+          },
+          "sustain": 0.15,
+          "release": {
+            "seconds": 0.15
+          }
+        }
+      ],
+      "referenceTempo": {
+        "bpm": 120
+      }
+    },
+    {
+      "id": "resonance-sweep",
+      "name": "Envelope on resonance",
+      "volume": 0.6,
+      "keymap": [
+        {
+          "keys": [
+            0,
+            127
+          ],
+          "region": "saw"
+        }
+      ],
+      "voice": {
+        "maxVoices": 1
+      },
+      "filter": {
+        "mode": "lowpass",
+        "cutoff": {
+          "hz": 900
+        },
+        "resonance": 0
+      },
+      "modulators": [
+        {
+          "id": "amp",
+          "type": "adsr",
+          "target": "volume",
+          "amount": 1,
+          "attack": {
+            "seconds": 0.005
+          },
+          "decay": {
+            "seconds": 0
+          },
+          "sustain": 1,
+          "release": {
+            "seconds": 0.3
+          }
+        },
+        {
+          "id": "res",
+          "type": "points",
+          "target": "resonance",
+          "amount": 1,
+          "points": [
+            {
+              "time": {
+                "beats": [
+                  0,
+                  1
+                ]
+              },
+              "value": 0
+            },
+            {
+              "time": {
+                "beats": [
+                  4,
+                  1
+                ]
+              },
+              "value": 1
+            },
+            {
+              "time": {
+                "beats": [
+                  8,
+                  1
+                ]
+              },
+              "value": 0
+            }
+          ]
+        }
+      ],
+      "referenceTempo": {
+        "bpm": 120
+      }
+    },
+    {
+      "id": "velocity-cutoff",
+      "name": "Velocity on cutoff",
+      "volume": 0.8,
+      "keymap": [
+        {
+          "keys": [
+            0,
+            127
+          ],
+          "region": "saw"
+        }
+      ],
+      "voice": {
+        "maxVoices": 1,
+        "velocityAmount": 0
+      },
+      "filter": {
+        "mode": "lowpass",
+        "cutoff": {
+          "hz": 250
+        },
+        "resonance": 0.3,
+        "slope": 24
+      },
+      "modulators": [
+        {
+          "id": "amp",
+          "type": "adsr",
+          "target": "volume",
+          "amount": 1,
+          "attack": {
+            "seconds": 0.005
+          },
+          "decay": {
+            "seconds": 0
+          },
+          "sustain": 1,
+          "release": {
+            "seconds": 0.2
+          }
+        },
+        {
+          "id": "bright",
+          "type": "tracking",
+          "target": "cutoff",
+          "amount": 4800,
+          "source": "velocity",
+          "in": [
+            0,
+            1
+          ],
+          "out": [
+            0,
+            1
+          ]
+        }
+      ],
+      "referenceTempo": {
+        "bpm": 120
+      }
+    },
+    {
+      "id": "random-pan",
+      "name": "Random pan",
+      "seed": 7,
+      "volume": 0.45,
+      "keymap": [
+        {
+          "keys": [
+            0,
+            127
+          ],
+          "region": "pluck"
+        }
+      ],
+      "voice": {
+        "maxVoices": 0,
+        "fadeout": {
+          "seconds": 0.4
+        }
+      },
+      "modulators": [
+        {
+          "id": "place",
+          "type": "random",
+          "target": "pan",
+          "amount": 0.9,
+          "out": [
+            -1,
+            1
+          ]
+        }
+      ],
+      "referenceTempo": {
+        "bpm": 120
+      }
+    },
+    {
+      "id": "sustain-loop",
+      "name": "Region sustain loop",
+      "keymap": [
+        {
+          "keys": [
+            0,
+            127
+          ],
+          "region": "string"
+        }
+      ],
+      "voice": {
+        "maxVoices": 4,
+        "fadeout": {
+          "seconds": 3
+        }
+      },
+      "referenceTempo": {
+        "bpm": 120
+      }
+    },
+    {
+      "id": "tuning-just",
+      "name": "Just intonation on C",
+      "volume": 0.28,
+      "keymap": [
+        {
+          "keys": [
+            0,
+            127
+          ],
+          "region": "pluck"
+        }
+      ],
+      "voice": {
+        "maxVoices": 0,
+        "fadeout": {
+          "seconds": 0.5
+        }
+      },
+      "tuning": {
+        "frequencies": [
+          {
+            "key": 60,
+            "hz": 261.6256
+          },
+          {
+            "key": 61,
+            "hz": 279.0673
+          },
+          {
+            "key": 62,
+            "hz": 294.3288
+          },
+          {
+            "key": 63,
+            "hz": 313.9507
+          },
+          {
+            "key": 64,
+            "hz": 327.032
+          },
+          {
+            "key": 65,
+            "hz": 348.8341
+          },
+          {
+            "key": 66,
+            "hz": 367.911
+          },
+          {
+            "key": 67,
+            "hz": 392.4383
+          },
+          {
+            "key": 68,
+            "hz": 418.6009
+          },
+          {
+            "key": 69,
+            "hz": 436.0426
+          },
+          {
+            "key": 70,
+            "hz": 470.926
+          },
+          {
+            "key": 71,
+            "hz": 490.5479
+          },
+          {
+            "key": 72,
+            "hz": 523.2511
+          }
+        ]
+      },
+      "modulators": [
+        {
+          "id": "amp",
+          "type": "adsr",
+          "target": "volume",
+          "amount": 1,
+          "attack": {
+            "seconds": 0.005
+          },
+          "decay": {
+            "seconds": 0
+          },
+          "sustain": 1,
+          "release": {
+            "seconds": 0.5
+          }
+        }
+      ],
+      "referenceTempo": {
+        "bpm": 120
+      }
+    },
+    {
+      "id": "pitch-envelope",
+      "name": "Envelope on pitch",
+      "keymap": [
+        {
+          "keys": [
+            0,
+            127
+          ],
+          "region": "organ"
+        }
+      ],
+      "voice": {
+        "maxVoices": 1,
+        "fadeout": {
+          "seconds": 0.1
+        }
+      },
+      "modulators": [
+        {
+          "id": "drop",
+          "type": "ahd",
+          "target": "pitch",
+          "amount": 1200,
+          "attack": {
+            "seconds": 0
+          },
+          "hold": {
+            "seconds": 0
+          },
+          "decay": {
+            "seconds": 0.12
+          }
+        }
+      ],
+      "referenceTempo": {
+        "bpm": 120
+      }
+    },
+    {
+      "id": "lfo-tremolo",
+      "name": "LFO on volume",
+      "keymap": [
+        {
+          "keys": [
+            0,
+            127
+          ],
+          "region": "organ"
+        }
+      ],
+      "voice": {
+        "maxVoices": 1,
+        "fadeout": {
+          "seconds": 0.2
+        }
+      },
+      "modulators": [
+        {
+          "id": "trem",
+          "type": "lfo",
+          "target": "volume",
+          "amount": 0.7,
+          "shape": "sine",
+          "rate": {
+            "hz": 6
+          },
+          "fadeIn": {
+            "seconds": 0.5
+          }
+        }
+      ],
+      "referenceTempo": {
+        "bpm": 120
+      }
+    },
+    {
+      "id": "lfo-autopan",
+      "name": "LFO on pan",
+      "keymap": [
+        {
+          "keys": [
+            0,
+            127
+          ],
+          "region": "organ"
+        }
+      ],
+      "voice": {
+        "maxVoices": 1,
+        "fadeout": {
+          "seconds": 0.2
+        }
+      },
+      "modulators": [
+        {
+          "id": "pan",
+          "type": "lfo",
+          "target": "pan",
+          "amount": 0.9,
+          "shape": "triangle",
+          "rate": {
+            "beats": [
+              2,
+              1
+            ]
+          }
+        }
+      ],
+      "referenceTempo": {
+        "bpm": 120
+      }
+    },
+    {
+      "id": "velocity-vibrato",
+      "name": "Velocity on vibrato depth",
+      "keymap": [
+        {
+          "keys": [
+            0,
+            127
+          ],
+          "region": "organ"
+        }
+      ],
+      "voice": {
+        "maxVoices": 1,
+        "fadeout": {
+          "seconds": 0.2
+        },
+        "velocityAmount": 0
+      },
+      "modulators": [
+        {
+          "id": "vib",
+          "type": "lfo",
+          "target": "pitch",
+          "amount": 60,
+          "shape": "sine",
+          "rate": {
+            "hz": 5.5
+          }
+        },
+        {
+          "id": "depth",
+          "type": "tracking",
+          "target": "mod.amount",
+          "of": "vib",
+          "amount": 1,
+          "source": "velocity",
+          "in": [
+            0,
+            1
+          ],
+          "out": [
+            0,
+            1
+          ]
+        }
+      ],
+      "referenceTempo": {
+        "bpm": 120
+      }
+    },
+    {
+      "id": "lfo-speedup",
+      "name": "Envelope on LFO rate",
+      "keymap": [
+        {
+          "keys": [
+            0,
+            127
+          ],
+          "region": "organ"
+        }
+      ],
+      "voice": {
+        "maxVoices": 1,
+        "fadeout": {
+          "seconds": 0.2
+        }
+      },
+      "modulators": [
+        {
+          "id": "trem",
+          "type": "lfo",
+          "target": "volume",
+          "amount": 0.8,
+          "shape": "sine",
+          "rate": {
+            "hz": 2
+          }
+        },
+        {
+          "id": "faster",
+          "type": "points",
+          "target": "mod.rate",
+          "of": "trem",
+          "amount": 6,
+          "points": [
+            {
+              "time": {
+                "seconds": 0
+              },
+              "value": 0
+            },
+            {
+              "time": {
+                "seconds": 3
+              },
+              "value": 1
+            }
+          ]
+        }
+      ],
+      "referenceTempo": {
+        "bpm": 120
+      }
+    },
+    {
+      "id": "voice-limit-3",
+      "name": "Voice limit of 3",
+      "keymap": [
+        {
+          "keys": [
+            0,
+            127
+          ],
+          "region": "organ"
+        }
+      ],
+      "voice": {
+        "maxVoices": 3,
+        "fadeout": {
+          "seconds": 0.3
+        }
+      },
+      "volume": 0.6,
+      "referenceTempo": {
+        "bpm": 120
+      }
     }
   ],
   "meta": {
@@ -1075,6 +1893,6 @@
       "example",
       "demo"
     ],
-    "description": "One instrument per audible parameter of the core feature set. demos.json holds the notes for each."
+    "description": "One instrument per audible parameter of version 0.1, the core feature set and the feature level above it. demos.json holds the notes for each."
   }
 }

@@ -17,7 +17,7 @@ func TestExampleFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(res.Channels[0]) == 0 || len(res.Ignored) != 1 {
+	if len(res.Channels[0]) == 0 || len(res.Ignored) != 0 {
 		t.Fatalf("got %d samples, ignored %+v", len(res.Channels[0]), res.Ignored)
 	}
 	peak := 0.0

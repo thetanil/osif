@@ -8,6 +8,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"math"
 )
 
 // Document is the JSON object stored in a file (section 4). Unknown fields are
@@ -260,3 +261,76 @@ func (s Sustain) MarshalJSON() ([]byte, error) {
 	}
 	return json.Marshal(s.Level)
 }
+
+// Filter is an instrument's filter (section 8).
+type Filter struct {
+	Mode   string `json:"mode"`
+	Cutoff *struct {
+		Hz float64 `json:"hz"`
+	} `json:"cutoff"`
+	Resonance float64 `json:"resonance"`
+	Slope     int     `json:"slope"`
+}
+
+// FilterSettings decodes the instrument's filter. It returns nil when the
+// instrument has no filter or its mode is off. Slope defaults to 12.
+func (in *Instrument) FilterSettings() (*Filter, error) {
+	if len(in.Filter) == 0 || string(in.Filter) == "null" {
+		return nil, nil
+	}
+	f := &Filter{}
+	if err := json.Unmarshal(in.Filter, f); err != nil {
+		return nil, err
+	}
+	if f.Mode == "" || f.Mode == "off" {
+		return nil, nil
+	}
+	if f.Slope == 0 {
+		f.Slope = 12
+	}
+	return f, nil
+}
+
+// Tuning is an instrument's key frequency map (section 6).
+type Tuning struct {
+	ReferenceHz *float64 `json:"referenceHz"`
+	Frequencies []struct {
+		Key int     `json:"key"`
+		Hz  float64 `json:"hz"`
+	} `json:"frequencies"`
+}
+
+// TuningSettings decodes the instrument's tuning map, or returns nil when it
+// has none.
+func (in *Instrument) TuningSettings() (*Tuning, error) {
+	if len(in.Tuning) == 0 || string(in.Tuning) == "null" {
+		return nil, nil
+	}
+	t := &Tuning{}
+	if err := json.Unmarshal(in.Tuning, t); err != nil {
+		return nil, err
+	}
+	return t, nil
+}
+
+// KeyHz is the frequency of key under the tuning map: its entry in
+// frequencies, or else referenceHz (default 440) times 2^((key - 69)/12).
+func (t *Tuning) KeyHz(key int) float64 {
+	if t == nil {
+		return KeyHz12TET(key, 0)
+	}
+	for _, f := range t.Frequencies {
+		if f.Key == key {
+			return f.Hz
+		}
+	}
+	ref := 440.0
+	if t.ReferenceHz != nil {
+		ref = *t.ReferenceHz
+	}
+	return ref * math.Exp2(float64(key-69)/12)
+}
+
+// UnipolarTarget reports whether modulators on target produce values from 0
+// to 1 (section 9.2). The others, pan and pitch, are bipolar.
+func UnipolarTarget(target string) bool { return target != "pan" && target != "pitch" }

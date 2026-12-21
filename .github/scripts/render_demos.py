@@ -7,7 +7,7 @@ DIR/NAME.ogg for each demo and DIR/DEMOS.md, a list of the demos and what each
 one lets you hear.
 
 A demo fails, and so does this script, if the renderer ignores any feature
-(every demo uses the core feature set only) or clips the output.
+(it renders every feature of version 0.1) or clips the output.
 
 Usage: render_demos.py OSIF_RENDER FILE DEMOS DIR
 """
@@ -31,7 +31,9 @@ def main():
         "## Core demos",
         "",
         f"Each Ogg file plays one instrument of `{os.path.basename(osif_file)}`, also attached, "
-        "with the reference renderer. Every instrument uses only the core feature set.",
+        "with the reference renderer. The first demos use the core feature set, and the rest "
+        "the feature level above it: filters, sustain loops, tuning, `tracking` and `random` "
+        "modulators, complex modulators, and LFOs and envelopes on every target.",
         "",
         "| File | Demo | Listen for |",
         "| --- | --- | --- |",

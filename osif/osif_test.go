@@ -310,3 +310,51 @@ func TestRootAndTime(t *testing.T) {
 		}
 	}
 }
+
+// TestValidateRenderedFields checks the fields the renderer reads from the
+// filter, the tuning map and tracking and random modulators.
+func TestValidateRenderedFields(t *testing.T) {
+	base := func() *Document {
+		return &Document{
+			Format: "OSIF", Version: "0.1.0",
+			Audio:       Audio{SampleRate: 44100, Channels: 1, BitsPerSample: 16, Frames: 100},
+			Regions:     []Region{{ID: "a", Start: 0, End: 100}},
+			Instruments: []Instrument{{ID: "i", Keymap: []KeymapEntry{{Keys: [2]int{0, 127}, Region: "a"}}}},
+		}
+	}
+	for _, c := range []struct {
+		edit func(in *Instrument)
+		want string // "" means valid
+	}{
+		{func(in *Instrument) {
+			in.Filter = []byte(`{"mode":"lowpass","cutoff":{"hz":800},"resonance":0.5,"slope":24}`)
+		}, ""},
+		{func(in *Instrument) { in.Filter = []byte(`{"mode":"off"}`) }, ""},
+		{func(in *Instrument) { in.Filter = []byte(`{"mode":"lowpass"}`) }, "/filter/cutoff"},
+		{func(in *Instrument) { in.Filter = []byte(`{"mode":"comb","cutoff":{"hz":800}}`) }, "/filter/mode"},
+		{func(in *Instrument) { in.Filter = []byte(`{"mode":"notch","cutoff":{"hz":800},"slope":18}`) }, "/filter/slope"},
+		{func(in *Instrument) { in.Filter = []byte(`{"mode":"notch","cutoff":{"hz":800},"resonance":2}`) }, "/filter/resonance"},
+		{func(in *Instrument) { in.Tuning = []byte(`{"referenceHz":432,"frequencies":[{"key":60,"hz":256}]}`) }, ""},
+		{func(in *Instrument) { in.Tuning = []byte(`{"referenceHz":0}`) }, "/tuning/referenceHz"},
+		{func(in *Instrument) { in.Tuning = []byte(`{"frequencies":[{"key":128,"hz":256}]}`) }, "/tuning/frequencies/0/key"},
+		{func(in *Instrument) {
+			in.Modulators = []Modulator{{ID: "m", Type: "random", Target: "volume", Amount: 1, Out: &[2]float64{-1, 1}}}
+		}, "/modulators/0/out/0"},
+		{func(in *Instrument) {
+			in.Modulators = []Modulator{{ID: "m", Type: "random", Target: "pan", Amount: 1, Out: &[2]float64{-1, 1}}}
+		}, ""},
+		{func(in *Instrument) {
+			in.Modulators = []Modulator{{ID: "m", Type: "tracking", Target: "pitch", Amount: 1, Out: &[2]float64{0, 1}}}
+		}, "/modulators/0/source"},
+	} {
+		doc := base()
+		c.edit(&doc.Instruments[0])
+		err := Validate(doc)
+		switch {
+		case c.want == "" && err != nil:
+			t.Errorf("want valid, got %v", err)
+		case c.want != "" && (err == nil || !strings.Contains(err.Error(), "/instruments/0"+c.want)):
+			t.Errorf("want an error at %s, got %v", c.want, err)
+		}
+	}
+}
