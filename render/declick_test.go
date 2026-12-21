@@ -55,9 +55,10 @@ func maxStep(ch []float64) float64 {
 	return m / 0.5
 }
 
-// A file of constant full level shows every gain the renderer applies: no
-// sample may differ from the one before by more than the slew allows.
-const dcSlew = 1 / (Declick * dcRate)
+// A file of constant full level shows every gain the renderer applies. The
+// steepest a full step in gain can become through the two filters is 1/e of
+// full level per time constant.
+var dcSlew = 1 / (math.E * GainTimeConstant * dcRate)
 
 func checkSlew(t *testing.T, name string, res *Result) {
 	t.Helper()
@@ -74,9 +75,9 @@ func TestDeclickStartAndNoteOff(t *testing.T) {
 	f := waveFile(t, dcRate, doc(`{"id":"r","start":0,"end":48000}`, "1", ""), full)
 	res := declicked(t, f, []Note{note(0, 0.1)})
 	checkSlew(t, "note-off", res)
-	want := int(math.Round(0.1*dcRate + Declick*dcRate))
-	if n := len(res.Channels[0]); n != want {
-		t.Errorf("note-off: %d samples, want %d", n, want)
+	// The sound fades within 20 time constants of note-off.
+	if n, off := len(res.Channels[0]), int(0.1*dcRate); n <= off || n > off+int(20*GainTimeConstant*dcRate) {
+		t.Errorf("note-off: %d samples, want a fade of under %v s after sample %d", n, 20*GainTimeConstant, off)
 	}
 	// The voice still ends at note-off as far as the controls go.
 	v := res.Trace.Voices[0]
@@ -154,5 +155,35 @@ func TestDeclickLeavesControlsAlone(t *testing.T) {
 	}
 	if !reflect.DeepEqual(a.Trace, b.Trace) {
 		t.Error("declicking changed the trace")
+	}
+}
+
+func TestClickScore(t *testing.T) {
+	steep := waveFile(t, 4801, doc(`{"id":"r","start":0,"end":4801,"loop":{"start":0,"end":4801,"mode":"pingpong"}}`,
+		`{"fadeout":{"seconds":0.05}}`, ""), sine)
+	held := waveFile(t, 4800, doc(`{"id":"r","start":0,"end":4800,"loop":{"start":0,"end":4800}}`, "1", ""), sine)
+	gateMods := `,"modulators":[{"id":"v","type":"points","target":"volume","amount":1,"loop":[0,1],
+	  "points":[{"time":{"seconds":0},"value":1},{"time":{"seconds":0.1},"value":0.2}]}]`
+	gate := waveFile(t, 4800, doc(`{"id":"r","start":0,"end":4800,"loop":{"start":0,"end":4800}}`, `{"fadeout":{"seconds":0.05}}`, gateMods), sine)
+	for _, c := range []struct {
+		name  string
+		f     *osif.File
+		notes []Note
+	}{
+		{"ping-pong turn", steep, []Note{note(0, 0.5)}},
+		{"note-off with no fadeout", held, []Note{note(0, 0.2025)}},
+		{"envelope jump", gate, []Note{note(0, 0.5)}},
+	} {
+		hard, err := Render(c.f, "i", c.notes, Options{NoDeclick: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if s, at := ClickScore(hard.Channels, dcRate); s < 3*ClickThreshold {
+			t.Errorf("%s without declicking: score %.1f at %.3f s, want a click", c.name, s, at)
+		}
+		soft := declicked(t, c.f, c.notes)
+		if s, at := ClickScore(soft.Channels, dcRate); s > ClickThreshold {
+			t.Errorf("%s declicked: score %.1f at %.3f s, want no click", c.name, s, at)
+		}
 	}
 }

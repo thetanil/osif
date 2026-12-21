@@ -67,6 +67,9 @@ jobs:
           go run ./examples/core-demos/gen
           git diff --exit-code -- examples/core-demos/core-demos.osif.flac
 
+      - name: The core demos do not click
+        run: go test -count=1 -v -run TestDemosDoNotClick ./examples/core-demos/
+
       - name: Render the core demos
         run: |
           go build -o "$RUNNER_TEMP/osif-render" ./cmd/osif-render
