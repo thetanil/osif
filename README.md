@@ -69,6 +69,8 @@ go run ./conformance/gen     # rebuild the vectors after a change to the rendere
 
 This repository holds the Go reference renderer of section 11. It reads an OSIF file (a native FLAC stream with the document in an `OSIF` application block), checks it as a conforming reader, plays a list of notes on one instrument, and writes a WAV file. Its audio is informative; the control values it can write with `-trace` are the values section 11 makes normative.
 
+The renderer declicks its audio, whatever the file asks for: each voice's gain moves from 0 to full in no less than 2 ms, so a voice fades in, and a jump in a volume or pan envelope becomes a short ramp. A voice that ends at note-off, or runs out of audio at the end of a region, including a reversed or one-shot one, fades out over 2 ms. A ping-pong loop slows to a stop and turns back over 2 ms instead of reversing at once. The voice limit's cut uses the 5 ms fade of section 7. None of this changes a control value or a trace; `-no-declick` turns it off to hear the frames exactly as played.
+
 Requires Go 1.24 or later.
 
 ```sh
