@@ -126,7 +126,7 @@
     "title": "Ping-pong loop",
     "listen": "The region gets brighter from start to end. Its loop is ping-pong, so a held note plays it forward and back, swelling bright and dull again.",
     "notes": [
-      {"key": 57, "start": {"beats": [0, 1]}, "duration": {"beats": [8, 1]}},
+      {"key": 57, "start": {"beats": [0, 1]}, "duration": {"beats": [15, 2]}},
       {"key": 52, "start": {"beats": [8, 1]}, "duration": {"beats": [6, 1]}}
     ]
   },
@@ -214,9 +214,9 @@
     "title": "Point envelope looped in beats",
     "listen": "Point times in beats, looped, make a rhythmic gate on volume that follows the tempo: one pulse every sixteenth note at 120 BPM.",
     "notes": [
-      {"key": 45, "start": {"beats": [0, 1]}, "duration": {"beats": [4, 1]}},
-      {"key": 48, "start": {"beats": [4, 1]}, "duration": {"beats": [4, 1]}},
-      {"key": 43, "start": {"beats": [8, 1]}, "duration": {"beats": [4, 1]}}
+      {"key": 45, "start": {"beats": [0, 1]}, "duration": {"beats": [15, 4]}},
+      {"key": 48, "start": {"beats": [4, 1]}, "duration": {"beats": [15, 4]}},
+      {"key": 43, "start": {"beats": [8, 1]}, "duration": {"beats": [15, 4]}}
     ]
   },
   {
@@ -235,7 +235,7 @@
     "title": "Looped point envelope on pan",
     "listen": "A point envelope on pan from -1 to +1 and back, looped over two beats, pans each note left and right in time with the tempo.",
     "notes": [
-      {"key": 57, "start": {"beats": [0, 1]}, "duration": {"beats": [8, 1]}},
+      {"key": 57, "start": {"beats": [0, 1]}, "duration": {"beats": [15, 2]}},
       {"key": 60, "start": {"beats": [8, 1]}, "duration": {"beats": [4, 1]}}
     ]
   },
@@ -277,7 +277,7 @@
     "title": "Random LFO on pitch",
     "listen": "A random LFO picks a new pitch within seven semitones of the key every sixteenth note. The values come from the generator of section 9.7, so every renderer plays the same steps.",
     "notes": [
-      {"key": 57, "start": {"beats": [0, 1]}, "duration": {"beats": [8, 1]}}
+      {"key": 57, "start": {"beats": [0, 1]}, "duration": {"beats": [15, 2]}}
     ]
   },
   {

@@ -35,7 +35,7 @@ type segment struct {
 var segments = []segment{
 	{"pluck", 66000, pluck, 0.8},
 	{"organ", 22000, organ, 0.5},
-	{"sweep", 88000, sweep, 0.5},
+	{"sweep", 88001, sweep, 0.5},
 	{"bell", 88200, bell, 0.7},
 	{"kick", 17640, kick, 0.9},
 	{"snare", 11025, snare, 0.7},
@@ -149,8 +149,12 @@ func organ(n int) []float64 {
 	return x
 }
 
-// sweep is a tone of whole cycles whose brightness rises from dull to bright,
-// at roughly constant level, so a ping-pong loop over it is heard.
+// sweep is a tone whose brightness rises from dull to bright, at roughly
+// constant level, so a ping-pong loop over it is heard. It is a sum of
+// cosines, so each cycle is symmetric about its first frame, and its last
+// frame starts a cycle too (88000 frames is 440 cycles). A ping-pong loop
+// turns around on its first and last frames, and there the reflected wave
+// carries on smoothly instead of making a click.
 func sweep(n int) []float64 {
 	x := make([]float64, n)
 	a := make([]float64, 61)
@@ -165,7 +169,7 @@ func sweep(n int) []float64 {
 		norm := 1 / math.Sqrt(sum)
 		ph := 2 * math.Pi * float64(i) / period
 		for k := 1; k <= 60; k++ {
-			x[i] += norm * a[k] * math.Sin(float64(k)*ph)
+			x[i] += norm * a[k] * math.Cos(float64(k)*ph)
 		}
 	}
 	return x

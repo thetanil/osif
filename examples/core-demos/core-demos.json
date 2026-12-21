@@ -84,21 +84,21 @@
       "id": "sweep",
       "name": "Dull to bright, looped ping-pong",
       "start": 88000,
-      "end": 176000,
+      "end": 176001,
       "root": {
         "hz": 220.5
       },
       "loop": {
         "start": 0,
-        "end": 88000,
+        "end": 88001,
         "mode": "pingpong"
       }
     },
     {
       "id": "bell",
       "name": "Struck bell, 440 Hz",
-      "start": 176000,
-      "end": 264200,
+      "start": 176001,
+      "end": 264201,
       "root": {
         "key": 69,
         "cents": 0
@@ -108,8 +108,8 @@
     {
       "id": "bell-reverse",
       "name": "Struck bell, reversed",
-      "start": 176000,
-      "end": 264200,
+      "start": 176001,
+      "end": 264201,
       "root": {
         "key": 69,
         "cents": 0
@@ -120,24 +120,24 @@
     {
       "id": "kick",
       "name": "Kick",
-      "start": 264200,
-      "end": 281840,
+      "start": 264201,
+      "end": 281841,
       "pitched": false,
       "oneShot": true
     },
     {
       "id": "snare",
       "name": "Snare",
-      "start": 281840,
-      "end": 292865,
+      "start": 281841,
+      "end": 292866,
       "pitched": false,
       "oneShot": true
     },
     {
       "id": "hat",
       "name": "Closed hat",
-      "start": 292865,
-      "end": 296393,
+      "start": 292866,
+      "end": 296394,
       "pitched": false,
       "oneShot": true,
       "pan": 0.3
@@ -145,8 +145,8 @@
     {
       "id": "openhat",
       "name": "Open hat",
-      "start": 296393,
-      "end": 314033,
+      "start": 296394,
+      "end": 314034,
       "pitched": false,
       "oneShot": true,
       "pan": 0.3
@@ -337,7 +337,25 @@
       },
       "referenceTempo": {
         "bpm": 120
-      }
+      },
+      "modulators": [
+        {
+          "id": "amp",
+          "type": "adsr",
+          "target": "volume",
+          "amount": 1.0,
+          "attack": {
+            "seconds": 0.02
+          },
+          "decay": {
+            "seconds": 0.1
+          },
+          "sustain": 0.9,
+          "release": {
+            "seconds": 0.15
+          }
+        }
+      ]
     },
     {
       "id": "reverse",
@@ -573,6 +591,15 @@
                   1
                 ]
               },
+              "value": 0
+            },
+            {
+              "time": {
+                "beats": [
+                  1,
+                  64
+                ]
+              },
               "value": 1
             },
             {
@@ -596,16 +623,16 @@
             {
               "time": {
                 "beats": [
-                  1,
-                  4
+                  17,
+                  64
                 ]
               },
               "value": 1
             }
           ],
           "loop": [
-            0,
-            3
+            1,
+            4
           ]
         }
       ],
