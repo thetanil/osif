@@ -113,3 +113,7 @@ Implementation choices where the draft leaves room:
 - An unmapped key starts no voice and cuts nothing, but still counts as a note-on for `noteIndex`.
 - A `random`-shape LFO draws a new value every 1/rate seconds from note-on (from transport time 0 when `free`), independent of `phase`.
 - Any invalid document is rejected as a whole.
+
+## Releases
+
+Releases are git tags named `vMAJOR.MINOR.PATCH` on `main`; the first is [v0.1.0](https://github.com/thetanil/osif/releases/tag/v0.1.0). A released version never changes: any later change, however small, is released under a new version number.
