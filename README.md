@@ -1,11 +1,11 @@
 # osif
 Open Sound Instrument Format (OSIF)
 
-The specification is [open_sound_instrument_format_osif_draft_spec_v0.1.md](open_sound_instrument_format_osif_draft_spec_v0.1.md), and the JSON Schema for its document model is in [schema/](schema/).
+The specification is [open_sound_instrument_format_osif_spec_v1.0.md](open_sound_instrument_format_osif_spec_v1.0.md), and the JSON Schema for its document model is in [schema/](schema/).
 
 | Part | Where |
 | --- | --- |
-| Specification | [open_sound_instrument_format_osif_draft_spec_v0.1.md](open_sound_instrument_format_osif_draft_spec_v0.1.md) |
+| Specification | [open_sound_instrument_format_osif_spec_v1.0.md](open_sound_instrument_format_osif_spec_v1.0.md) |
 | JSON Schema for the document | [schema/](schema/) |
 | Validator for the rules the schema cannot express | [cmd/osif-validate](cmd/osif-validate/), see [Validating a document](#validating-a-document) |
 | Conformance test vectors | [conformance/](conformance/), see [Conformance test vectors](#conformance-test-vectors) |
@@ -21,7 +21,7 @@ Each folder in [examples/](examples/) holds an OSIF file, its document as JSON, 
 | [break](examples/break/) | A drum break sliced one region per key, a second instrument sharing the slices, and a reversed slice (A.2) |
 | [saw-cycle](examples/saw-cycle/) | A single-cycle waveform with its root at sample rate divided by cycle length (A.3) |
 | [tone](examples/tone/) | A test tone used by the renderer's tests |
-| [core-demos](examples/core-demos/) | One instrument for each audible parameter of version 0.1, the core feature set and the feature level above it, with the notes that demonstrate it in `demos.json`. Every release attaches them rendered to Ogg Vorbis, with the instrument file |
+| [core-demos](examples/core-demos/) | One instrument for each audible parameter of version 1.0, the core and the four features above it, with the notes that demonstrate it in `demos.json`. Every release attaches them rendered to Ogg Vorbis, with the instrument file |
 
 The core demos' audio is synthesised by [examples/core-demos/gen](examples/core-demos/gen/). After a change to `core-demos.json`, rebuild the file and render the demos:
 
@@ -34,7 +34,7 @@ python3 .github/scripts/render_demos.py ./osif-render examples/core-demos/core-d
 
 ## Validating a document
 
-A document is valid when it passes both the JSON Schema and `osif-validate`. The schema checks the shape of each object; `osif-validate` checks the rules that compare values across objects, such as unique ids, references to regions and modulators, keymap overlaps, region and loop bounds, point envelope order, tuning keys and the SPDX license expression. [schema/README.md](schema/README.md) lists both sets of rules.
+A document is valid when it passes both the JSON Schema and `osif-validate`. The schema checks the shape of each object; `osif-validate` checks the rules that compare values across objects, such as unique ids, references to regions and modulators, keymap overlaps, region and loop bounds, point envelope order, tuning keys, the SPDX license expression, and that each instrument's `requires` lists exactly the features it uses. [schema/README.md](schema/README.md) lists both sets of rules.
 
 ```sh
 # Check an OSIF file or a bare JSON document; give as many as you like
@@ -42,6 +42,9 @@ go run ./cmd/osif-validate examples/tone/tone.osif.flac my.json
 
 # Also reject instruments whose requires names an extension this reader does not implement
 go run ./cmd/osif-validate -implements org.example.granular my.osif.flac
+
+# Check as a core player, which implements no feature: instruments that need one are listed
+go run ./cmd/osif-validate -core my.osif.flac
 
 # Check the shape against the schema (needs Python and jsonschema)
 python schema/tests/run.py
@@ -107,7 +110,7 @@ go run ./cmd/osif-pack -audio my.wav -doc my.json -o my.osif.flac
 
 ### What it renders
 
-The renderer implements every feature of version 0.1: the core of section 1 and the feature level above it.
+The renderer is a full player of version 1.0: it implements the core and all four features of section 4 (`osif.sustainLoop`, `osif.polyphony`, `osif.filter` and `osif.modulation`). It also reads version 0.1.0 files, the draft before 1.0.
 
 | Area | Rendered |
 | --- | --- |

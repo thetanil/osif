@@ -1,6 +1,6 @@
 {
   "format": "OSIF",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "regions": [
     {
       "id": "pluck",
@@ -906,6 +906,7 @@
     },
     {
       "id": "lfo-zap",
+      "requires": ["osif.modulation"],
       "name": "Falling zap",
       "keymap": [
         {
@@ -954,6 +955,7 @@
     },
     {
       "id": "lfo-random",
+      "requires": ["osif.modulation"],
       "name": "Random steps",
       "keymap": [
         {
@@ -1106,6 +1108,7 @@
     },
     {
       "id": "filter-lowpass",
+      "requires": ["osif.filter"],
       "name": "Low-pass filter, 12 dB",
       "keymap": [
         {
@@ -1150,6 +1153,7 @@
     },
     {
       "id": "filter-highpass",
+      "requires": ["osif.filter"],
       "name": "High-pass filter, 24 dB",
       "keymap": [
         {
@@ -1195,6 +1199,7 @@
     },
     {
       "id": "filter-bandpass",
+      "requires": ["osif.filter"],
       "name": "Band-pass filter tracking the key",
       "volume": 1,
       "keymap": [
@@ -1243,6 +1248,7 @@
     },
     {
       "id": "filter-notch",
+      "requires": ["osif.filter"],
       "name": "Notch filter swept by an LFO",
       "keymap": [
         {
@@ -1286,6 +1292,7 @@
     },
     {
       "id": "cutoff-envelope",
+      "requires": ["osif.filter"],
       "name": "Envelope on cutoff",
       "volume": 0.7,
       "keymap": [
@@ -1348,6 +1355,7 @@
     },
     {
       "id": "resonance-sweep",
+      "requires": ["osif.filter"],
       "name": "Envelope on resonance",
       "volume": 0.6,
       "keymap": [
@@ -1428,6 +1436,7 @@
     },
     {
       "id": "velocity-cutoff",
+      "requires": ["osif.filter"],
       "name": "Velocity on cutoff",
       "volume": 0.8,
       "keymap": [
@@ -1490,6 +1499,7 @@
     },
     {
       "id": "random-pan",
+      "requires": ["osif.modulation", "osif.polyphony"],
       "name": "Random pan",
       "seed": 7,
       "volume": 0.45,
@@ -1526,6 +1536,7 @@
     },
     {
       "id": "sustain-loop",
+      "requires": ["osif.polyphony", "osif.sustainLoop"],
       "name": "Region sustain loop",
       "keymap": [
         {
@@ -1548,6 +1559,7 @@
     },
     {
       "id": "tuning-just",
+      "requires": ["osif.polyphony"],
       "name": "Just intonation on C",
       "volume": 0.28,
       "keymap": [
@@ -1645,6 +1657,7 @@
     },
     {
       "id": "pitch-envelope",
+      "requires": ["osif.modulation"],
       "name": "Envelope on pitch",
       "keymap": [
         {
@@ -1684,6 +1697,7 @@
     },
     {
       "id": "lfo-tremolo",
+      "requires": ["osif.modulation"],
       "name": "LFO on volume",
       "keymap": [
         {
@@ -1721,6 +1735,7 @@
     },
     {
       "id": "lfo-autopan",
+      "requires": ["osif.modulation"],
       "name": "LFO on pan",
       "keymap": [
         {
@@ -1758,6 +1773,7 @@
     },
     {
       "id": "velocity-vibrato",
+      "requires": ["osif.modulation"],
       "name": "Velocity on vibrato depth",
       "keymap": [
         {
@@ -1809,6 +1825,7 @@
     },
     {
       "id": "lfo-speedup",
+      "requires": ["osif.modulation"],
       "name": "Envelope on LFO rate",
       "keymap": [
         {
@@ -1864,6 +1881,7 @@
     },
     {
       "id": "voice-limit-3",
+      "requires": ["osif.polyphony"],
       "name": "Voice limit of 3",
       "keymap": [
         {
@@ -1893,6 +1911,6 @@
       "example",
       "demo"
     ],
-    "description": "One instrument per audible parameter of version 0.1, the core feature set and the feature level above it. demos.json holds the notes for each."
+    "description": "One instrument per audible parameter of version 1.0, the core and the features above it. demos.json holds the notes for each."
   }
 }

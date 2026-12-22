@@ -71,7 +71,7 @@ func run() error {
 		doc["format"] = "OSIF"
 	}
 	if _, ok := doc["version"]; !ok {
-		doc["version"] = "0.1.0"
+		doc["version"] = "1.0.0"
 	}
 	enc, err := json.Marshal(doc)
 	if err != nil {

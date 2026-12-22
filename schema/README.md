@@ -1,6 +1,6 @@
 # OSIF JSON Schema
 
-`osif-0.1.0.schema.json` is the JSON Schema (draft 2020-12) for the document stored in the `OSIF` application block of an OSIF file, as defined in [draft specification 0.1](../open_sound_instrument_format_osif_draft_spec_v0.1.md). One schema file is published for each version of the specification.
+`osif-1.0.0.schema.json` is the JSON Schema (draft 2020-12) for the document stored in the `OSIF` application block of an OSIF file, as defined in [specification 1.0](../open_sound_instrument_format_osif_spec_v1.0.md). One schema file is published for each version of the specification, and each stays unchanged once its version is released: `osif-0.1.0.schema.json` is the schema of the 0.1.0 draft, as tagged `v0.1.0`.
 
 ## What the schema checks
 
@@ -15,6 +15,8 @@ It also checks these rules that depend on other fields of the same object:
 - `points` values and `out` ranges lie within 0 to 1 for unipolar targets and -1 to +1 for bipolar targets.
 - The first point of a point envelope has time zero, and all its points use the same time unit.
 - Annotation keys beginning with `osif.` are limited to `osif.loudness`.
+- Names in `requires` that begin with `osif.` are one of the four features, and extension keys do not begin with `osif.`.
+- An instrument lists a feature in `requires` when one of its own fields needs it: `osif.filter` for a filter whose `mode` is not `off` or a modulator on `cutoff` or `resonance`, `osif.polyphony` for a `maxVoices` other than 1, and `osif.modulation` for any modulator that is not core by section 9.8, including a second core vibrato.
 
 ## Strictness
 
@@ -43,12 +45,14 @@ JSON Schema cannot compare values across objects or within arrays, so a writer o
 - `meta.license` is a valid SPDX license expression. The schema only requires a non-empty string.
 - `meta.tags` entries are lowercase. The schema rejects only ASCII capitals.
 - `meta.url` is a URI. The schema marks it with `format: uri`, which most validators don't enforce by default.
-- Every key in `requires` is a key the reader implements (a reader rule, not a document rule).
+- An instrument lists `osif.sustainLoop` when a region it maps has a `sustainLoop`, or a `points` `sustain` pair has `i < j`. The first crosses from instrument to region, and the second compares two array items.
+- `requires` lists no feature the instrument does not use.
+- Every name in `requires` is an extension or feature the reader implements (a reader rule, not a document rule).
 - The `audio` fields match the FLAC STREAMINFO block (section 3).
 
 ## Tests
 
-`tests/valid/` holds documents that must validate. `tests/invalid.json` lists cases that each patch one of those documents and must fail. Run them with:
+Each schema has a folder of tests named for its version, such as `tests/1.0.0/`. Its `valid/` holds documents that must validate, and its `invalid.json` lists cases that each patch one of those documents and must fail. Run every version's tests with:
 
 ```sh
 pip install jsonschema

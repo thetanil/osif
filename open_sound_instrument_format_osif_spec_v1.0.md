@@ -1,10 +1,10 @@
-# Open Sound Instrument Format (OSIF): draft specification 0.1
+# Open Sound Instrument Format (OSIF): specification 1.0
 
-Dec 20, 2026 · @Bob
+Dec 22, 2026 · Theta Nil
 
 ## 1. Status and scope
 
-This is draft 0.1 of an open interchange format for sample-based instruments. A file is an ordinary FLAC audio file that also carries one JSON document, and that document describes one or more instruments that play regions of the audio.
+This is version 1.0 of an open interchange format for sample-based instruments. A file is an ordinary FLAC audio file that also carries one JSON document, and that document describes one or more instruments that play regions of the audio.
 
 The format is named Open Sound Instrument Format, abbreviated OSIF. This draft also calls it “the format”.
 
@@ -32,16 +32,17 @@ Changes to this specification are proposed by pull request and may be accepted b
 
 **Feature levels**
 
-Every feature is either core or at a feature level above the core. The core is the subset that XI can represent without loss beyond rounding to its tick grid, and the first reference renderer implements the core only. Every other feature is at a feature level: it is specified here, and the reference renderer adds it later. Version 0.1 has a single feature level. A way for a file to declare the feature level it needs is planned for the next version.
+Every field value that affects playback is either core or part of a named feature above the core. The core is what every player implements: the instruments that XI can represent, apart from its limits on counts, ranges and resolution. An instrument lists the features it uses in `requires`, and a player skips an instrument that needs a feature it does not implement. Section 4 defines the features and the rules, and the tables in sections 5 to 9 give the level of each field.
 
-| Core | Feature level |
+| Core | Features above the core |
 | --- | --- |
-| Container, forward and reversed regions, forward and ping-pong loops | Sustain loops on regions |
-| Keymap, region gain and pan, one-shot and unpitched regions | Tuning map |
-| Point, `ahd` and `adsr` envelopes on volume and pan | Filter, and cutoff and resonance modulation |
-| One LFO on pitch | Other pitch modulation, and LFOs on volume and pan |
-| Fadeout, velocity scaling of volume, and a voice limit of 1 | Voice limits other than 1 |
-| Annotations | `tracking` and `random` modulators, and complex modulators |
+| Container, forward and reversed regions, forward and ping-pong loops | `osif.sustainLoop`: sustain loops on regions and in point envelopes |
+| Keymap, region gain and pan, one-shot and unpitched regions | `osif.filter`: the filter, and cutoff and resonance modulation |
+| Point, `ahd` and `adsr` envelopes on volume and pan | `osif.modulation`: other pitch modulation, LFOs on volume and pan, `tracking` and `random` modulators, and complex modulators |
+| One LFO on pitch, in the shapes and modes of XI’s auto-vibrato | `osif.polyphony`: voice limits other than 1 |
+| Fadeout, velocity scaling of volume, and a voice limit of 1 | |
+
+Tuning and annotations have no level: a player may ignore them (sections 4 and 6).
 
 ## 2. Terminology
 
@@ -77,7 +78,9 @@ Every feature is either core or at a feature level above the core. The core is t
 | Exact, lowered, dropped | The three possible outcomes for a feature during export (section 10). |
 | Best effort | The entry used for M8, whose mapping is informative. No result is defined. |
 | Baking | Evaluating modulators and writing the result as a point envelope. |
-| Core, feature level | The two groups of features (section 1). |
+| Core | The field values every player implements (section 4). |
+| Feature | A named group of field values above the core, such as `osif.filter`, which an instrument declares in `requires` (section 4). |
+| Core player, full player | A player that implements the core, and one that also implements every feature (section 11). |
 | Annotation | Descriptive data that never affects playback (section 4). |
 | Extension | Data under an `extensions` object, defined outside this specification (section 4). |
 | ADSR | Attack, decay, sustain, release. |
@@ -132,7 +135,7 @@ Editing the document changes the size of the `OSIF` block. A PADDING block lets 
 
 - The application ID is the four ASCII bytes `OSIF`, which is 0x4F534946.
 - FLAC application IDs are registered with IANA, first come first served, under RFC 9639.
-- `OSIF` was not in the [IANA registry](https://www.iana.org/assignments/flac/flac.xhtml) on 20 December 2026. The project will register it, and until then it is not registered to this project.
+- `OSIF` was not in the [IANA registry](https://www.iana.org/assignments/flac/flac.xhtml) on 20 December 2026. The project requested its registration on 22 December 2026. Until IANA lists it, it is not registered to this project.
 
 **File name**
 
@@ -166,7 +169,7 @@ The document is one JSON object holding the audio description, the regions and t
 ```json
 {
   "format": "OSIF",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "audio": { },
   "regions": [ ],
   "instruments": [ ],
@@ -180,7 +183,8 @@ The document is one JSON object holding the audio description, the regions and t
 
 - `version` is a semantic version of this specification. A JSON Schema is published for every version.
 - A reader MUST reject a document whose major version it does not implement.
-- Within a major version, a reader MUST ignore fields it does not know, and SHOULD preserve them when it rewrites the file.
+- Within a major version, a reader MUST ignore fields it does not know, and SHOULD preserve them when it rewrites the file. A field that changes playback is never added to a major version without a feature that declares it (Feature levels, below), so an ignored field never changes how an instrument sounds.
+- Version 0.1.0 was a draft before major version 1. Its fields mean the same as in version 1.0, and its documents declare no features. A reader of version 1 MAY read a version 0.1.0 document. If it does, it MUST work out the features each instrument uses by the rules below and treat them as declared, and MUST otherwise read the document as version 1.0.
 
 **Invalid documents**
 
@@ -196,8 +200,8 @@ Writers MUST produce valid documents. A reader that finds a document breaking a 
 - A reader MUST NOT load part of a rejected file, such as the instruments that are themselves valid.
 - A reader SHOULD report why it rejected a file, naming each region and instrument at fault.
 - An exporter MUST NOT export from a file that a reader would reject.
-- Rejecting the whole file is the rule for version 0.1. A later version may let readers skip only the affected instruments (section 12).
-- Skipping an instrument whose `requires` lists an extension the reader does not implement is not an error, and the rest of the file loads (Extensions, below).
+- Rejecting the whole file is the rule for version 1.0. A later version may let readers skip only the affected instruments (section 12).
+- Skipping an instrument whose `requires` lists an extension or a feature the reader does not implement is not an error, and the rest of the file loads (Extensions and Feature levels, below).
 
 **Size limits**
 
@@ -263,7 +267,37 @@ Every field that measures time or position states its unit. There is no global t
 - The document, regions, instruments and modulators MAY each carry an `extensions` object.
 - Its keys are reverse-domain names, such as `org.example.granular`. Readers MUST ignore keys they do not know.
 - An instrument MAY list extension keys in `requires`. A reader that does not implement every listed key MUST skip that instrument.
-- This is the route for sound sources other than samples. Version 0.1 defines sample playback only.
+- `requires` also lists the features of this specification that the instrument uses, as defined below. Those names begin with `osif.`, and an extension key MUST NOT.
+- This is the route for sound sources other than samples. Version 1.0 defines sample playback only.
+
+**Feature levels**
+
+Every field value that affects playback is either core or part of a named feature. The core is what every player implements. It is the set of values that XI represents, apart from limits on counts, ranges and resolution, which section 10 lowers. The Level column of the tables in sections 5 to 8, and section 9.8 for modulators, give the level of each field.
+
+Version 1.0 defines four features:
+
+| Feature | An instrument uses it when |
+| --- | --- |
+| `osif.sustainLoop` | A region its keymap maps has a `sustainLoop`, or one of its `points` modulators has `sustain` as a pair `[i, j]` with i < j. |
+| `osif.polyphony` | `voice.maxVoices` is present and is not 1. |
+| `osif.filter` | It has a `filter` whose `mode` is not `off`, or a modulator whose target is `cutoff` or `resonance`. |
+| `osif.modulation` | Its modulators, leaving out those whose target is `cutoff` or `resonance`, are not core by the rule of section 9.8. |
+
+An instrument that uses none of them is a core instrument.
+
+- An instrument’s `requires` MUST list the name of every feature the instrument uses, and MUST NOT list a feature it does not use. The order of `requires` carries no meaning.
+- Names in `requires` that begin with `osif.` are reserved for features of this specification.
+- An instrument whose `requires` does not match the features it uses breaks a rule of this section, and the rules for invalid documents apply.
+- A reader MUST skip an instrument whose `requires` names a feature the reader does not implement, including a name from a later version that the reader does not know. Skipping is not an error, and the rest of the file loads.
+- A reader SHOULD tell its user which instruments it skipped and which features they need.
+- A reader that implements a feature MUST implement all of it, as specified.
+- A player MAY play a skipped instrument without the features it lacks, but only when its user asks, and MUST NOT present the result as the instrument.
+- `tuning`, `annotations`, `meta`, names and `seed` have no level. A core player MAY ignore them (sections 4 and 6). `seed` matters only to `random` values, which belong to `osif.modulation`.
+
+Features are stable:
+
+- The definition of a feature does not change once the version that defines it is released.
+- A later minor version adds no field or value to the core. A new field or value that changes playback MUST belong to a new feature, so that readers of earlier versions skip the instrument instead of ignoring the field.
 
 **Annotations**
 
@@ -283,7 +317,7 @@ Annotations hold descriptive data about the audio, such as measurements and labe
 
 - The document, each region and each instrument MAY carry an `annotations` object.
 - Each key names a scheme, as a reverse-domain name. Each value MUST be a JSON object, whose content is defined by the scheme.
-- Keys that begin with `osif.` are reserved for this specification. Version 0.1 defines one, `osif.loudness` (section 5).
+- Keys that begin with `osif.` are reserved for this specification. Version 1.0 defines one, `osif.loudness` (section 5).
 - Annotations MUST NOT affect playback. A reader MUST ignore keys it does not know, and SHOULD preserve them when it rewrites the file.
 - Annotations describe and never override. A detected pitch or tempo in an annotation has no effect on fields such as `root` or `referenceTempo`.
 - A scheme’s object SHOULD contain `version`, the version of the scheme, and `generator`, the tool or model and its version that produced the values.
@@ -309,21 +343,23 @@ A region is a range of frames in the file’s audio, with optional loops and a r
 }
 ```
 
-| Field | Required | Definition |
-| --- | --- | --- |
-| `id` | Yes | Identifier, unique among regions. |
-| `name` | No | Display name. |
-| `start` | Yes | First frame of the region, inclusive. |
-| `end` | Yes | Last frame of the region, exclusive. MUST be greater than `start` and at most `audio.frames`. |
-| `gain` | No | Linear gain, 0 or greater. Default 1. It multiplies the instrument’s volume for every voice on this region. |
-| `pan` | No | Pan, -1 to +1. Default 0. It is added to the instrument’s pan for every voice on this region. |
-| `pitched` | No | Default `true`. When `false`, the region plays at its recorded pitch on every key. |
-| `oneShot` | No | Default `false`. When `true`, the region ignores note-off and plays to its end. |
-| `reverse` | No | Default `false`. When `true`, the region plays backwards. |
-| `root` | No | The pitch the audio sounds at when played unchanged. Default is key 60 with 0 cents. |
-| `loop` | No | Loop that stays active for the whole life of the voice. |
-| `sustainLoop` | No | Loop that is active only until note-off. |
-| `annotations` | No | Descriptive data about the region (section 4), including the loudness annotation defined below. |
+| Field | Required | Definition | Level |
+| --- | --- | --- | --- |
+| `id` | Yes | Identifier, unique among regions. | Core |
+| `name` | No | Display name. | None |
+| `start` | Yes | First frame of the region, inclusive. | Core |
+| `end` | Yes | Last frame of the region, exclusive. MUST be greater than `start` and at most `audio.frames`. | Core |
+| `gain` | No | Linear gain, 0 or greater. Default 1. It multiplies the instrument’s volume for every voice on this region. | Core |
+| `pan` | No | Pan, -1 to +1. Default 0. It is added to the instrument’s pan for every voice on this region. | Core |
+| `pitched` | No | Default `true`. When `false`, the region plays at its recorded pitch on every key. | Core |
+| `oneShot` | No | Default `false`. When `true`, the region ignores note-off and plays to its end. | Core |
+| `reverse` | No | Default `false`. When `true`, the region plays backwards. | Core |
+| `root` | No | The pitch the audio sounds at when played unchanged. Default is key 60 with 0 cents. | Core |
+| `loop` | No | Loop that stays active for the whole life of the voice. | Core |
+| `sustainLoop` | No | Loop that is active only until note-off. | `osif.sustainLoop` |
+| `annotations` | No | Descriptive data about the region (section 4), including the loudness annotation defined below. | None |
+
+A Level of None means the field never changes playback, or that a player MAY ignore it (section 4).
 
 **Rules**
 
@@ -405,19 +441,20 @@ An instrument maps keys to regions and defines how each voice is tuned, shaped a
 }
 ```
 
-| Field | Required | Definition |
-| --- | --- | --- |
-| `id`, `name`, `shortName` | `id` only | As in section 4. |
-| `volume` | No | Base gain, 0 to 1. Default 1. |
-| `pan` | No | Base pan, -1 to +1. Default 0. |
-| `keymap` | Yes | Key assignments, defined below. |
-| `tuning` | No | Key frequencies, defined below. |
-| `voice` | No | Voice behaviour (section 7). |
-| `filter` | No | Filter (section 8). |
-| `modulators` | No | Modulators (section 9). |
-| `seed` | No | Seed for random values (section 9.7). An integer from 0 to 4294967295. Default 0. |
-| `referenceTempo` | No | Default tempo for export and for hosts that supply none. Writers SHOULD set it on every instrument that uses a time or rate in beats. |
-| `annotations` | No | Descriptive data about the instrument (section 4). |
+| Field | Required | Definition | Level |
+| --- | --- | --- | --- |
+| `id`, `name`, `shortName` | `id` only | As in section 4. | Core for `id`, none for the names |
+| `volume` | No | Base gain, 0 to 1. Default 1. | Core |
+| `pan` | No | Base pan, -1 to +1. Default 0. | Core |
+| `keymap` | Yes | Key assignments, defined below. | Core |
+| `tuning` | No | Key frequencies, defined below. | None |
+| `voice` | No | Voice behaviour (section 7). | Section 7 |
+| `filter` | No | Filter (section 8). | Section 8 |
+| `modulators` | No | Modulators (section 9). | Section 9.8 |
+| `seed` | No | Seed for random values (section 9.7). An integer from 0 to 4294967295. Default 0. | None |
+| `referenceTempo` | No | Default tempo for export and for hosts that supply none. Writers SHOULD set it on every instrument that uses a time or rate in beats. | Core |
+| `requires` | No | Extension keys (section 4) and the features of this specification that the instrument uses (Feature levels, section 4). | Not applicable |
+| `annotations` | No | Descriptive data about the instrument (section 4). | None |
 
 **Keymap**
 
@@ -476,11 +513,11 @@ The `voice` object sets what happens to sounding voices when notes end or new no
 }
 ```
 
-| Field | Default | Definition |
-| --- | --- | --- |
-| `maxVoices` | 1 | Integer, 0 or greater. The largest number of simultaneous voices of this instrument in one playback context. 0 means no limit. |
-| `fadeout` | None | Time value. A linear gain ramp from 1 to 0 that starts at note-off and multiplies the voice’s volume. |
-| `velocityAmount` | 1 | Depth of velocity scaling, 0 to 1. The voice’s volume is multiplied by 1 - a + a·velocity. At 1 volume follows velocity in full, and at 0 velocity has no effect on volume. |
+| Field | Default | Definition | Level |
+| --- | --- | --- | --- |
+| `maxVoices` | 1 | Integer, 0 or greater. The largest number of simultaneous voices of this instrument in one playback context. 0 means no limit. | Core at 1, `osif.polyphony` at any other value |
+| `fadeout` | None | Time value. A linear gain ramp from 1 to 0 that starts at note-off and multiplies the voice’s volume. | Core |
+| `velocityAmount` | 1 | Depth of velocity scaling, 0 to 1. The voice’s volume is multiplied by 1 - a + a·velocity. At 1 volume follows velocity in full, and at 0 velocity has no effect on volume. | Core |
 
 **Note lifecycle**
 
@@ -532,12 +569,12 @@ An instrument has at most one filter, applied per voice. The format stores its p
 }
 ```
 
-| Field | Default | Definition |
-| --- | --- | --- |
-| `mode` | `off` | One of `off`, `lowpass`, `highpass`, `bandpass`, `notch`. |
-| `cutoff` | Required unless `off` | Corner or centre frequency, as `{"hz": n}`. |
-| `resonance` | 0 | From 0 (none) to 1 (the strongest the implementation offers without self-oscillation). |
-| `slope` | 12 | Roll-off in dB per octave. MUST be 12 or 24. |
+| Field | Default | Definition | Level |
+| --- | --- | --- | --- |
+| `mode` | `off` | One of `off`, `lowpass`, `highpass`, `bandpass`, `notch`. | Core at `off`, `osif.filter` at any other value |
+| `cutoff` | Required unless `off` | Corner or centre frequency, as `{"hz": n}`. | `osif.filter` |
+| `resonance` | 0 | From 0 (none) to 1 (the strongest the implementation offers without self-oscillation). | `osif.filter` |
+| `slope` | 12 | Roll-off in dB per octave. MUST be 12 or 24. | `osif.filter` |
 
 **Export**
 
@@ -551,7 +588,7 @@ When a filter is dropped, every modulator that targets its cutoff or resonance i
 
 ## 9. Modulation
 
-An instrument’s `modulators` array lists control sources, each driving exactly one target. Six modulator types and seven targets are defined, and the set is closed in version 0.1.
+An instrument’s `modulators` array lists control sources, each driving exactly one target. Six modulator types and seven targets are defined, and the set is closed in version 1.0.
 
 ```json
 "modulators": [
@@ -727,6 +764,26 @@ Test vectors, as the first three outputs of `step` after `init`:
 
 The reference renderer and all conformance tests MUST use this generator. A real-time player MAY use any other source of random values. `seed` is dropped on every export.
 
+### 9.8 Levels
+
+An instrument’s modulators are core when each of them is a `points`, `ahd` or `adsr` modulator with target `volume` or `pan`, except that at most one of them may be an `lfo` with target `pitch` that has shape `sine`, `square`, `rampUp` or `rampDown`, trigger `retrigger` and phase 0. These are the modulators that XI stores as its volume and pan envelopes and its auto-vibrato. An instrument whose modulators are not core uses `osif.modulation`, apart from modulators on `cutoff` and `resonance`, which belong to `osif.filter` (section 4).
+
+| Modulators | Level |
+| --- | --- |
+| `points`, `ahd` and `adsr` on `volume` or `pan`, any number, with times in seconds or beats | Core |
+| A `points` `sustain` as an index, or as a pair `[i, i]` | Core |
+| A `points` `sustain` as a pair `[i, j]` with i < j | `osif.sustainLoop` |
+| A `points` `loop` | Core |
+| One `lfo` on `pitch`: shape `sine`, `square`, `rampUp` or `rampDown`, trigger `retrigger`, phase 0, any `rate`, `amount` and `fadeIn` | Core |
+| An `lfo` on `pitch` with shape `triangle` or `random`, a phase above 0, or trigger `free` or `once` | `osif.modulation` |
+| A second `lfo` on `pitch`, or `points`, `ahd` or `adsr` on `pitch` | `osif.modulation` |
+| An `lfo` on `volume` or `pan` | `osif.modulation` |
+| `tracking` and `random` | `osif.modulation` |
+| Any modulator on `mod.amount` or `mod.rate` | `osif.modulation` |
+| Any modulator on `cutoff` or `resonance` | `osif.filter` |
+
+Three core cases export to XI with a loss beyond rounding, splitting and baking, because they cost a player nothing: an unpitched region mapped to a key range plays at the key’s pitch on XI (section 10.4), a `velocityAmount` below 1 is dropped on XI (section 7), and a `points` `loop` is dropped when other envelopes on the same target are baked with it (section 10.5).
+
 ## 10. Export
 
 Export converts one instrument to one target format and never refuses: every feature ends as exact, lowered or dropped. Two conforming exporters given the same instrument, target and tempo MUST produce the same result.
@@ -815,7 +872,7 @@ Outcome of each feature:
 | Sustain loop in `points` | Lowered: sustain at the first point of the pair | Exact | Exact | Best effort |
 | Times in beats | Lowered: fixed at the export tempo | Lowered: same | Exact | Best effort |
 
-§ Renoise 3.5 and later store a Scala tuning with the instrument. A lowering of `tuning` to it is not yet defined (section 12), so version 0.1 drops it.
+§ Renoise 3.5 and later store a Scala tuning with the instrument. A lowering of `tuning` to it is not yet defined (section 12), so version 1.0 drops it.
 
 Impulse Tracker has a random panning variation field, but does not implement it, so `random` on pan is dropped.
 
@@ -893,6 +950,7 @@ The project includes a reference renderer written in Go that renders notes offli
 - Input: a file, an instrument `id`, a tempo, an output sample rate, and a list of notes with key, velocity, start time and duration.
 - Pipeline: decode FLAC to PCM, build voices from the instrument, render, write WAV.
 - It has no real-time mode, no host integration and no user interface.
+- It is a full player of version 1.0: it implements the core and every feature, and it reads version 0.1.0 documents (section 4).
 
 **What is normative**
 
@@ -910,8 +968,10 @@ The reference renderer can write these values as test vectors, and other impleme
 
 | Class | Requirements |
 | --- | --- |
-| Reader | Validates the container and the integrity fields, rejects unknown major versions, ignores unknown fields and extensions, honours `requires`, handles invalid documents as in section 4, and accepts documents within the size limits of section 4. |
-| Writer | Produces documents that validate against the published JSON Schema and satisfy every MUST in sections 3 to 9. |
+| Reader | Validates the container and the integrity fields, rejects unknown major versions, ignores unknown fields and extensions, honours `requires` for extensions and features, handles invalid documents as in section 4, and accepts documents within the size limits of section 4. |
+| Core player | A reader that plays every core instrument as sections 5 to 9 specify. |
+| Full player | A core player that also implements every feature this version defines. |
+| Writer | Produces documents that validate against the published JSON Schema and satisfy every MUST in sections 3 to 9, including the features listed in `requires`. |
 | Exporter | Implements section 10 for at least one of XI, ITI or XRNI, and emits the export report. |
 
 ## 12. Open issues
@@ -922,22 +982,28 @@ These points are open. Everything except the deferred list must be settled befor
 
 These were settled on 20 December 2026 and are written into the sections named.
 
-- [x] Application ID: the project will register `OSIF` with IANA (section 3).
+- [x] Application ID: the project registers `OSIF` with IANA (section 3).
 - [x] Per-region pan: regions have `pan`, added to the instrument’s pan, in the core (sections 5 and 9.2).
-- [x] `ahd` and `adsr` on volume and pan are core. LFOs on volume and pan are at the feature level (section 1).
+- [x] `ahd` and `adsr` on volume and pan are core. LFOs on volume and pan are above the core (sections 1 and 9.8).
 - [x] Velocity scales volume by default, through `voice.velocityAmount` (section 7).
 - [x] Tempo fallback: `referenceTempo`, then 125 BPM, for both playback and export (sections 6 and 10.3).
 - [x] Invalid documents: any error in the file, its regions or its instruments rejects the whole file for now. Errors in `annotations` and `meta` only cause that object to be ignored (section 4).
 - [x] Size limits: minimums every reader accepts, not hard caps (section 4).
 - [x] `meta` fields: seven optional fields, with `license` as an SPDX expression (section 4).
 
+These were settled for version 1.0 on 22 December 2026, when the proposal was accepted.
+
+- [x] Feature levels: every field in sections 5 to 9 is core or belongs to one of four features, and an instrument lists the features it uses in `requires` (sections 1, 4 and 5 to 9).
+- [x] The core pitch LFO is the one XI’s auto-vibrato can store: four shapes, retriggered, from phase 0 (section 9.8).
+- [x] Three core cases go beyond what XI stores, because they cost a player nothing: unpitched regions on a key range, `velocityAmount` below 1, and a `points` loop baked with other envelopes (section 9.8).
+- [x] Tuning has no level and stays advisory (sections 4 and 6).
+- [x] Version 0.1.0 documents: a version 1 reader may read them, working out the features each instrument uses (section 4).
+- [x] Export-only work does not hold up 1.0: XRNI tuning and the checks against the target formats are deferred.
+- [x] Features above the core in the reference renderer: it implements all of them (section 11).
+
 **To do**
 
-- [ ] Register the application ID `OSIF` with IANA.
-
-**Decisions needed**
-
-- [ ] XRNI tuning: how `tuning` is written as the Scala tuning of Renoise 3.5, and whether a map of keys to frequencies can be exact.
+- [x] Request registration of the application ID `OSIF` with IANA. Requested on 22 December 2026.
 
 **Written**
 
@@ -951,17 +1017,17 @@ These needed no decision, only text, and were written on 20 December 2026.
 
 **Deferred to a later version**
 
-- [ ] Feature level markers: mark every field in sections 5 to 9 as core or feature level, and define how a file declares the feature level it needs.
-- [ ] Features above the core in the reference renderer.
+- [ ] Confirm that IANA lists `OSIF` in its registry. Version 1.0 is released while the request is pending.
+- [ ] XRNI tuning: how `tuning` is written as the Scala tuning of Renoise 3.5, and whether a map of keys to frequencies can be exact. It affects export only.
 - [ ] Wavetable scanning and granular playback, as a separate optional specification. It needs a modulation target that moves the loop through the audio.
 - [ ] Partial loading: let a reader skip only the regions and instruments that break a rule and load the rest of the file, instead of rejecting it whole (section 4).
 - [ ] Doppler panning: pan movement combined with the pitch shift of a moving sound source.
 
-**To verify against the target formats**
+**Deferred: to verify against the target formats**
 
-The limits in sections 7, 8 and 10 were checked against the formats’ documentation in December 2026: ITTECH.TXT for ITI, the XM format notes by Matti Hämäläinen and the OpenMPT wiki for XI, the Renoise manual and Lua API for XRNI, and the M8 operation manual of 30 June 2023. These points could not be confirmed from those sources.
+These checks affect export only, and no exporter is specified yet, so they are deferred with it. The limits in sections 7, 8 and 10 were checked against the formats’ documentation in December 2026: ITTECH.TXT for ITI, the XM format notes by Matti Hämäläinen and the OpenMPT wiki for XI, the Renoise manual and Lua API for XRNI, and the M8 operation manual of 30 June 2023. These points could not be confirmed from those sources.
 
-- [ ] XI: the values of the auto-vibrato shapes. Whether XI has an instrument-level pan, and whether note volume always scales sample volume, which the region pan and velocity exports of sections 7 and 10.4 assume.
+- [ ] XI: the values of the auto-vibrato shapes. The core pitch LFO of section 9.8 depends only on XI having sine, square and both ramps, which every source agrees on, and not on their numbering or which ramp is which. Whether XI has an instrument-level pan, and whether note volume always scales sample volume, which the region pan and velocity exports of sections 7 and 10.4 assume.
 - [ ] ITI: the filter slope, which ITTECH.TXT does not state. The fadeout range, given as 0 to 128 in ITTECH.TXT and as 0 to 256 by later trackers.
 - [ ] XRNI: the current limit on samples per instrument. The manual says any number, and a 2009 forum answer gives 255. Whether a region with only `sustainLoop` can be exact, using the loop release option.
 - [ ] M8: the instrument name length, and any changes to slices, filters and modulators in firmware after June 2023. The M8 mapping stays informative.
@@ -977,7 +1043,7 @@ This appendix is informative. Each example is a real file in the repository’s 
 ```json
 {
   "format": "OSIF",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "audio": {
     "sampleRate": 44100,
     "channels": 1,
@@ -1008,6 +1074,7 @@ This appendix is informative. Each example is a real file in the repository’s 
   "instruments": [
     {
       "id": "glass",
+      "requires": ["osif.filter", "osif.modulation", "osif.polyphony"],
       "name": "Glass Keys",
       "shortName": "GLASSKEYS",
       "volume": 0.8,
@@ -1072,6 +1139,7 @@ This appendix is informative. Each example is a real file in the repository’s 
 Reading it from top to bottom:
 
 - **`format` and `version`** identify the document. A reader rejects any other major version.
+- **`requires`** lists the three features the instrument uses: `osif.filter` for its filter and `bright`, `osif.modulation` for `spread`, a random modulator, and `osif.polyphony` for overlapping notes. A core player skips the instrument and says why (section 4).
 - **`audio`** records the decoded audio: 97,356 frames of 16-bit mono at 44.1 kHz. A reader compares every field with STREAMINFO before it uses a single frame position (section 3).
 - **`regions`** cut the audio into two notes. `low` covers frames 0 to 48,720 and `high` the frames after it. Each loop runs to the end of its region, so the sound after the attack repeats for as long as the voice lasts.
 - **`root`** is given in Hz. The notes were synthesised with periods of exactly 336 and 84 frames, so their frequencies are 44,100 / 336 = 131.25 Hz and 44,100 / 84 = 525 Hz, about 5.8 cents above C3 and C5. The `key` form would need a rounded `cents` value, and the `hz` form is exact. Each loop is a whole number of periods long (66 periods of 336 frames, and 264 of 84 frames), and starts once the attack has died away, so it repeats without a seam as stored (section 5).
@@ -1093,7 +1161,7 @@ Exported to XI at its reference tempo of 120 BPM, the instrument keeps its two r
 ```json
 {
   "format": "OSIF",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "audio": {
     "sampleRate": 44100,
     "channels": 1,
@@ -1141,6 +1209,7 @@ Exported to XI at its reference tempo of 120 BPM, the instrument keeps its two r
     },
     {
       "id": "kit",
+      "requires": ["osif.polyphony"],
       "name": "Break kit",
       "shortName": "BREAKKIT",
       "keymap": [
@@ -1166,7 +1235,7 @@ Exported to XI at its reference tempo of 120 BPM, the instrument keeps its two r
 - **Unpitched one-shot slices.** Every slice sets `pitched` to `false`, so it plays at its recorded pitch on whatever key maps it, and `oneShot` to `true`, so a short trigger note still plays the whole slice. Without `pitched` set to `false`, a slice would play at the default root, key 60, and key 36 would play it two octaves down.
 - **Shared regions.** The instrument `kit` maps a subset of the same regions to the General MIDI drum keys: the first kick on 36, the first snare on 38 and the first hat on 42. The audio is stored once and both instruments play it.
 - **A reversed region.** `s1-rev` covers the same frames as `s1` and sets `reverse`, so it plays the snare backwards, rising into the hit. It needs no second copy of the audio. Both instruments map it, on keys 44 and 37.
-- **Voice limits.** `break` uses `maxVoices` 1, so each slice cuts the one before it, as a sliced break does in a tracker. `kit` uses 0, so hits ring over each other.
+- **Voice limits.** `break` uses `maxVoices` 1, so each slice cuts the one before it, as a sliced break does in a tracker. `kit` uses 0, so hits ring over each other, which is the feature `osif.polyphony` and is listed in its `requires`. `break` is a core instrument and lists nothing.
 - **Tempo.** `referenceTempo` records the tempo the break was played at. It has no effect on the slices, which play at their recorded speed, and serves as the export tempo and as the tempo for any modulator in beats.
 
 Exported to XI, `break` fits in one file, since its 9 regions are within the limit of 16. Each slice is mapped to a single key, so the unpitched slices are exact. The one-shot slices are lowered to samples with no sustain point and no fadeout, which play to their end. `s1-rev` is written as a separate sample with its audio reversed. For `kit`, the voice limit of 0 is dropped as well.
@@ -1178,7 +1247,7 @@ Exported to XI, `break` fits in one file, since its 9 regions are within the lim
 ```json
 {
   "format": "OSIF",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "audio": {
     "sampleRate": 44100,
     "channels": 1,
@@ -1218,7 +1287,7 @@ Exported to XI, `break` fits in one file, since its 9 regions are within the lim
           "type": "lfo",
           "target": "pitch",
           "amount": 15,
-          "shape": "triangle",
+          "shape": "sine",
           "rate": { "hz": 5.5 },
           "fadeIn": { "seconds": 0.3 }
         }
@@ -1235,4 +1304,4 @@ Exported to XI, `break` fits in one file, since its 9 regions are within the lim
 - **Ending the voice.** The loop never ends, so something else must end the voice. Here `amp`, an ADSR on volume, has a release stage, and the voice ends when the release reaches zero. Without a release stage or `fadeout`, the voice would end at note-off (section 7).
 - **Several cycles in one file.** A collection of waveforms is stored as consecutive regions, each with its own loop, and each instrument maps the one it plays. Scanning between waveforms during a note is deferred to a later version (section 12).
 
-How a player resamples a short cycle to other pitches, and how much aliasing it allows, is implementation-defined (section 1). This instrument uses only core features, so it exports to XI with its region, loop, ADSR and vibrato, the ADSR baked into the volume envelope and the vibrato lowered to auto-vibrato.
+How a player resamples a short cycle to other pitches, and how much aliasing it allows, is implementation-defined (section 1). This is a core instrument, so it has no `requires`, every player plays it, and it exports to XI with its region, loop, ADSR and vibrato, the ADSR baked into the volume envelope and the sine vibrato written as auto-vibrato.
