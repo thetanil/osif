@@ -1,5 +1,5 @@
 {
-  "version": "0.1.0",
+  "version": "1.0.0",
   "cases": [
     {
       "name": "points-sustain",
@@ -648,6 +648,100 @@
           },
           "duration": {
             "seconds": 0.3
+          }
+        }
+      ]
+    },
+    {
+      "name": "core-envelopes",
+      "description": "Core only: a looping point envelope and an ADSR combined on volume, an AHD on pan, instrument volume and pan, partial velocity depth, fadeout, and one retriggered sine vibrato in beats with a fade-in",
+      "file": "sources/synth.osif.flac",
+      "instrument": "core-envelopes",
+      "sampleRate": 8000,
+      "controlRate": 100,
+      "notes": [
+        {
+          "key": 60,
+          "velocity": 1,
+          "start": {
+            "seconds": 0
+          },
+          "duration": {
+            "seconds": 0.6
+          }
+        },
+        {
+          "key": 67,
+          "velocity": 0.5,
+          "start": {
+            "seconds": 1.2
+          },
+          "duration": {
+            "seconds": 0.4
+          }
+        }
+      ]
+    },
+    {
+      "name": "core-keymap",
+      "description": "Core only: the keymap case's region kinds with the default voice limit of 1, each note cutting the one before when they meet",
+      "file": "sources/synth.osif.flac",
+      "instrument": "core-keymap",
+      "sampleRate": 8000,
+      "controlRate": 100,
+      "notes": [
+        {
+          "key": 30,
+          "start": {
+            "seconds": 0
+          },
+          "duration": {
+            "seconds": 0.3
+          }
+        },
+        {
+          "key": 40,
+          "start": {
+            "seconds": 0.5
+          },
+          "duration": {
+            "seconds": 0.1
+          }
+        },
+        {
+          "key": 50,
+          "start": {
+            "seconds": 1.0
+          },
+          "duration": {
+            "seconds": 0.3
+          }
+        },
+        {
+          "key": 66,
+          "start": {
+            "seconds": 1.5
+          },
+          "duration": {
+            "seconds": 0.3
+          }
+        },
+        {
+          "key": 80,
+          "start": {
+            "seconds": 2.0
+          },
+          "duration": {
+            "seconds": 0.3
+          }
+        },
+        {
+          "key": 90,
+          "start": {
+            "seconds": 2.5
+          },
+          "duration": {
+            "seconds": 0.4
           }
         }
       ]

@@ -1,6 +1,6 @@
 // Package render is the OSIF reference renderer (section 11): it renders notes
-// played on one instrument offline to PCM. It implements every feature of
-// version 0.1, the core of section 1 and the feature level above it.
+// played on one instrument offline to PCM. It is a full player of version 1.0:
+// it implements the core and every feature of section 4.
 //
 // Its audio output is informative. Interpolation, resampling, the pan law and
 // the filter response are implementation-defined; this renderer uses linear

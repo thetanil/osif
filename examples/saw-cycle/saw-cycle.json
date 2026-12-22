@@ -1,6 +1,6 @@
 {
   "format": "OSIF",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "audio": {
     "sampleRate": 44100,
     "channels": 1,
@@ -40,7 +40,7 @@
           "type": "lfo",
           "target": "pitch",
           "amount": 15,
-          "shape": "triangle",
+          "shape": "sine",
           "rate": { "hz": 5.5 },
           "fadeIn": { "seconds": 0.3 }
         }

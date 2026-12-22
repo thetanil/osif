@@ -11,7 +11,7 @@ import (
 
 // validDir holds the documents the schema tests accept. Every one must also
 // pass these rules.
-const validDir = "../schema/tests/valid"
+const validDir = "../schema/tests/1.0.0/valid"
 
 func TestValidDocuments(t *testing.T) {
 	paths, _ := filepath.Glob(filepath.Join(validDir, "*.json"))
@@ -139,12 +139,22 @@ func TestImplements(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if probs := Check(raw, Options{Implements: map[string]bool{"org.example.granular": true}}); len(probs) > 0 {
+	full := map[string]bool{"org.example.granular": true}
+	for _, f := range Features {
+		full[f] = true
+	}
+	if probs := Check(raw, Options{Implements: full}); len(probs) > 0 {
 		t.Errorf("want no problems, got %v", probs)
 	}
-	probs := Check(raw, Options{Implements: map[string]bool{}})
-	if len(probs) != 1 || probs[0].Path != "/instruments/1/requires/0" {
-		t.Errorf("want one problem at /instruments/1/requires/0, got %v", probs)
+	delete(full, "org.example.granular")
+	probs := Check(raw, Options{Implements: full})
+	if len(probs) != 1 || probs[0].Path != "/instruments/1/requires/4" {
+		t.Errorf("want one problem at /instruments/1/requires/4, got %v", probs)
+	}
+	// A core player implements no feature: both instruments need one.
+	probs = Check(raw, Options{Implements: map[string]bool{"org.example.granular": true}})
+	if len(probs) != 5 {
+		t.Errorf("a core reader: want 5 problems, one per feature listed, got %v", probs)
 	}
 }
 
@@ -239,5 +249,30 @@ func TestValidSPDX(t *testing.T) {
 		if err := ValidSPDX(s); err == nil {
 			t.Errorf("%q: want invalid, got valid", s)
 		}
+	}
+}
+
+func TestInstrumentFeatures(t *testing.T) {
+	raw := []byte(`{"format":"OSIF","version":"0.1.0","regions":[{"id":"r","start":0,"end":10,"sustainLoop":{"start":0,"end":5}}],
+	"instruments":[
+	  {"id":"core","keymap":[],"voice":{"maxVoices":1},"filter":{"mode":"off"},"modulators":[
+	    {"id":"a","type":"adsr","target":"volume"},{"id":"p","type":"ahd","target":"pan"},
+	    {"id":"v","type":"lfo","target":"pitch","shape":"rampDown","trigger":"retrigger","phase":0}]},
+	  {"id":"all","keymap":[{"keys":[0,1],"region":"r"}],"voice":{"maxVoices":4},"modulators":[
+	    {"id":"c","type":"lfo","target":"cutoff","shape":"sine"},{"id":"t","type":"tracking","target":"pan"}]},
+	  {"id":"vib","keymap":[],"modulators":[{"id":"v","type":"lfo","target":"pitch","shape":"sine","phase":0.25}]}]}`)
+	got, err := InstrumentFeatures(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := [][]string{{}, {FeatureFilter, FeatureModulation, FeaturePolyphony, FeatureSustainLoop}, {FeatureModulation}}
+	for i := range want {
+		if strings.Join(got[i], ",") != strings.Join(want[i], ",") {
+			t.Errorf("instrument %d: got %v, want %v", i, got[i], want[i])
+		}
+	}
+	// A 0.1.0 document declares no features, so Check does not ask for them.
+	if probs := Check(raw, Options{}); len(probs) > 0 {
+		t.Errorf("0.1.0 document: want no problems, got %v", probs)
 	}
 }

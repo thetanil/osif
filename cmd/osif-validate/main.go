@@ -39,10 +39,11 @@ func main() {
 func run(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("osif-validate", flag.ContinueOnError)
 	fs.SetOutput(stderr)
-	implements := fs.String("implements", "", "comma-separated extension keys this reader implements; when set, every key in an instrument's requires must be one of them")
+	implements := fs.String("implements", "", "comma-separated extension keys and features (such as osif.filter) this reader implements; when set, every name in an instrument's requires must be one of them")
+	core := fs.Bool("core", false, "check as a core player: with -implements, only the listed features and extensions count as implemented; alone, none do")
 	quiet := fs.Bool("q", false, "print only rejected files")
 	fs.Usage = func() {
-		fmt.Fprintln(stderr, "usage: osif-validate [-implements keys] [-q] file...")
+		fmt.Fprintln(stderr, "usage: osif-validate [-core] [-implements names] [-q] file...")
 		fs.PrintDefaults()
 	}
 	if err := fs.Parse(args); err != nil {
@@ -53,8 +54,13 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 	var opt docrules.Options
-	if *implements != "" {
+	if *core {
 		opt.Implements = map[string]bool{}
+	}
+	if *implements != "" {
+		if opt.Implements == nil {
+			opt.Implements = map[string]bool{}
+		}
 		for _, k := range strings.Split(*implements, ",") {
 			if k = strings.TrimSpace(k); k != "" {
 				opt.Implements[k] = true

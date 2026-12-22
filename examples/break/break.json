@@ -1,6 +1,6 @@
 {
   "format": "OSIF",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "audio": {
     "sampleRate": 44100,
     "channels": 1,
@@ -48,6 +48,7 @@
     },
     {
       "id": "kit",
+      "requires": ["osif.polyphony"],
       "name": "Break kit",
       "shortName": "BREAKKIT",
       "keymap": [

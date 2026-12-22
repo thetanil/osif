@@ -18,6 +18,8 @@ Cases also use the files in [../examples/](../examples/) with their notes files.
 
 ## Cases
 
+Each instrument lists the features it uses in `requires` (section 4 of the specification). A core player, which implements none, can check itself against `mono`, `core-envelopes`, `core-keymap`, `example-saw-cycle` and `example-break`, which plays the core instrument `break`. Every other case needs at least one feature, mostly `osif.polyphony`, because its notes overlap.
+
 | Case | Checks |
 | --- | --- |
 | `points-sustain` | Sustain point, release after and before the sustain point, fadeout, velocity scaling of volume |
@@ -40,6 +42,8 @@ Cases also use the files in [../examples/](../examples/) with their notes files.
 | `voices` | Four overlapping notes on a two-voice limit: each new voice cuts the oldest, which fades out over 5 ms |
 | `mono` | A one-voice limit: each note cuts the last, which fades out over 5 ms |
 | `above-core` | A 24 dB low-pass filter with an envelope on cutoff, velocity tracking on pan, a random volume offset, and a tremolo whose depth tracks the key through `mod.amount` |
+| `core-envelopes` | Core only: a looping point envelope and an ADSR combined on volume, an AHD on pan, instrument volume and pan, partial velocity depth, fadeout, and one retriggered sine vibrato in beats with a fade-in |
+| `core-keymap` | Core only: the region kinds of `keymap` with the default voice limit of 1 |
 | `example-tone` | The tone example with its notes file |
 | `example-glass-keys` | The glass-keys example with its notes file |
 | `example-break` | The break example with its notes file |
@@ -64,7 +68,7 @@ A case in `cases.json` has these fields. Paths are relative to this folder.
 
 An expected file holds `case`, `ignored` and `trace`.
 
-`ignored` lists the features the reference renderer reports and does not render, each as a JSON Pointer with a reason. The renderer now renders every feature of version 0.1, so it is always empty.
+`ignored` lists the features the reference renderer reports and does not render, each as a JSON Pointer with a reason. The renderer is a full player of version 1.0, so it is always empty.
 
 `trace` holds the instrument, the tempo, the control rate, and one entry per voice in order of note-on:
 

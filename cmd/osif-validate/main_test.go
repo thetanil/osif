@@ -77,3 +77,16 @@ func TestUsageAndReadErrors(t *testing.T) {
 		t.Errorf("missing file: want exit 2, got %d", code)
 	}
 }
+
+func TestCorePlayer(t *testing.T) {
+	var out, errOut bytes.Buffer
+	// saw-cycle is a core instrument; tone needs osif.filter and osif.polyphony.
+	if code := run([]string{"-core", "../../examples/saw-cycle/saw-cycle.osif.flac"}, &out, &errOut); code != 0 {
+		t.Fatalf("saw-cycle as a core player: exit %d\n%s%s", code, out.String(), errOut.String())
+	}
+	out.Reset()
+	if code := run([]string{"-core", "-implements", "osif.filter", "../../examples/tone/tone.osif.flac"}, &out, &errOut); code != 1 ||
+		!strings.Contains(out.String(), `"osif.polyphony"`) || strings.Contains(out.String(), `"osif.filter"`) {
+		t.Fatalf("tone with only osif.filter: exit %d\n%s", code, out.String())
+	}
+}

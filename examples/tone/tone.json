@@ -1,6 +1,6 @@
 {
   "format": "OSIF",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "regions": [
     {
       "id": "tone",
@@ -26,6 +26,7 @@
   "instruments": [
     {
       "id": "lead",
+      "requires": ["osif.filter", "osif.polyphony"],
       "name": "Lead",
       "keymap": [
         {

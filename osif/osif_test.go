@@ -121,7 +121,8 @@ func TestReaderRejects(t *testing.T) {
 			m["audio"] = a
 		}, "md5"},
 		{"rate mismatch", func(m map[string]any) { a := m["audio"].(Audio); a.SampleRate = 48000; m["audio"] = a }, "sampleRate"},
-		{"major version", func(m map[string]any) { m["version"] = "1.0.0" }, "major version 1"},
+		{"major version", func(m map[string]any) { m["version"] = "2.0.0" }, "major version 2"},
+		{"a draft other than 0.1.0", func(m map[string]any) { m["version"] = "0.2.0" }, "major version 0"},
 		{"bad format", func(m map[string]any) { m["format"] = "XI" }, "format"},
 		{"region past end", func(m map[string]any) {
 			m["regions"] = []any{map[string]any{"id": "a", "start": 0, "end": 2001}}

@@ -1,10 +1,10 @@
-// Package docrules checks the rules of the OSIF draft specification that JSON
+// Package docrules checks the rules of the OSIF specification that JSON
 // Schema cannot express: rules that compare values across objects or within
 // arrays, and the string grammars the schema leaves unchecked. The list it
 // implements is the one in schema/README.md, "Rules the schema cannot check".
 //
 // It complements the schema rather than replacing it. Run both: a document
-// conforms when it validates against schema/osif-0.1.0.schema.json and Check
+// conforms when it validates against schema/osif-1.0.0.schema.json and Check
 // reports no problems. Check works on the raw JSON, so it does not stop at the
 // first shape error; where a value has the wrong shape it skips the rules that
 // need it and leaves that error to the schema.
@@ -50,9 +50,9 @@ type StreamInfo struct {
 type Options struct {
 	// StreamInfo, when set, is compared with the document's audio object.
 	StreamInfo *StreamInfo
-	// Implements, when not nil, is the set of extension keys the reader
-	// implements. Every key in an instrument's requires must be in it. This is
-	// a reader rule, so it is off by default.
+	// Implements, when not nil, is the set of extension keys and features the
+	// reader implements. Every name in an instrument's requires must be in it.
+	// This is a reader rule, so it is off by default.
 	Implements map[string]bool
 }
 
@@ -97,6 +97,9 @@ func Check(raw []byte, opt Options) []Problem {
 type checker struct {
 	opt      Options
 	problems []Problem
+	// declares is true for documents of version 1 and later, which list their
+	// features in requires. A 0.1.0 document lists none (section 4).
+	declares bool
 }
 
 func (c *checker) addf(path, format string, args ...any) {
@@ -130,6 +133,11 @@ func (c *checker) document(doc map[string]any) {
 		c.region(p, r, frames, haveFrames)
 	}
 
+	// Feature declarations exist from version 1.0. A 0.1.0 document declares
+	// none, and a reader works its features out instead (section 4).
+	c.declares = majorOf(doc["version"]) >= 1
+	regionObjs := regionsByID(doc)
+
 	instruments, _ := doc["instruments"].([]any)
 	firstInst := map[string]int{}
 	for i, iv := range instruments {
@@ -146,6 +154,17 @@ func (c *checker) document(doc map[string]any) {
 			}
 		}
 		c.instrument(p, in, regionIDs)
+		if c.declares {
+			c.declaredFeatures(p, in, regionObjs)
+		}
+		if c.opt.Implements != nil && !c.declares {
+			// A 0.1.0 document: the features it uses count as declared.
+			for _, f := range featuresUsed(in, regionObjs) {
+				if !c.opt.Implements[f] {
+					c.addf(p, "uses %s, which this reader does not implement (worked out for a version 0.1.0 document)", f)
+				}
+			}
+		}
 	}
 
 	if m, ok := doc["meta"].(map[string]any); ok {
@@ -278,7 +297,7 @@ func (c *checker) instrument(p string, in map[string]any, regionIDs map[string]b
 		reqs, _ := in["requires"].([]any)
 		for i, rv := range reqs {
 			if k, ok := rv.(string); ok && !c.opt.Implements[k] {
-				c.addf(fmt.Sprintf("%s/requires/%d", p, i), "requires extension %q, which this reader does not implement", k)
+				c.addf(fmt.Sprintf("%s/requires/%d", p, i), "requires %q, which this reader does not implement", k)
 			}
 		}
 	}

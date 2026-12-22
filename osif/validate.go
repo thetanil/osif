@@ -300,12 +300,14 @@ func (v *validator) points(p string, m *Modulator) {
 
 func finite(f float64) bool { return !math.IsNaN(f) && !math.IsInf(f, 0) }
 
-// ErrSkipped is returned when an instrument requires extensions the reader does
-// not implement.
-var ErrSkipped = errors.New("instrument requires extensions this reader does not implement")
+// ErrSkipped is returned when an instrument requires an extension or a feature
+// the reader does not implement.
+var ErrSkipped = errors.New("instrument requires an extension or feature this reader does not implement")
 
 // Instrument finds an instrument by id. It honours requires: an instrument
-// listing an extension key not in supported is skipped.
+// listing an extension key not in supported is skipped. This package is a full
+// player, so every feature of this version counts as implemented, and only a
+// feature name from a later version makes it skip the instrument.
 func (d *Document) Instrument(id string, supported map[string]bool) (*Instrument, error) {
 	for i := range d.Instruments {
 		in := &d.Instruments[i]
@@ -313,6 +315,9 @@ func (d *Document) Instrument(id string, supported map[string]bool) (*Instrument
 			continue
 		}
 		for _, k := range in.Requires {
+			if docrules.IsFeature(k) {
+				continue
+			}
 			if !supported[k] {
 				return nil, fmt.Errorf("%w: %s", ErrSkipped, k)
 			}

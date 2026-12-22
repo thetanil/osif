@@ -25,7 +25,12 @@ const AppID uint32 = 0x4F534946
 const MaxDocumentSize = docrules.MaxDocumentSize
 
 // SupportedMajor is the major version of the specification this reader implements.
-const SupportedMajor = 0
+const SupportedMajor = 1
+
+// DraftVersion is the draft version before major version 1. Its documents mean
+// the same as version 1.0 documents but declare no features, and a version 1
+// reader may read them (section 4, Versioning). This reader does.
+const DraftVersion = "0.1.0"
 
 // File is a decoded OSIF file.
 type File struct {
@@ -168,7 +173,7 @@ func ParseDocument(raw []byte) (*Document, error) {
 	if err != nil {
 		return nil, err
 	}
-	if major != SupportedMajor {
+	if major != SupportedMajor && doc.Version != DraftVersion {
 		return nil, fmt.Errorf("document version %s: major version %d is not implemented", doc.Version, major)
 	}
 	return &doc, nil
