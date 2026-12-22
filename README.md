@@ -79,8 +79,14 @@ The renderer declicks its audio, whatever the file asks for. Each voice's gain i
 Requires Go 1.24 or later.
 
 ```sh
-# Look inside a file
-go run ./cmd/osif-render -i examples/tone/tone.osif.flac -info
+# Summarize files, one line each
+go run ./cmd/osif-render -info examples/*/*.osif.flac
+
+# Print a file's whole document as JSON
+go run ./cmd/osif-render -info -json examples/tone/tone.osif.flac
+
+# Also decode the audio and check its MD5 signature
+go run ./cmd/osif-render -info -verify examples/tone/tone.osif.flac
 
 # Render notes given on the command line, as key[:velocity[:start[:duration]]] with times in beats
 go run ./cmd/osif-render -i examples/tone/tone.osif.flac -instrument lead \
@@ -95,6 +101,8 @@ go run ./cmd/osif-pack -audio my.wav -doc my.json -o my.osif.flac
 ```
 
 `osif-pack` fills in the document's `audio` object from the audio, so the integrity fields always match.
+
+`-info` reads only each file's header, so it is fast however long the audio is, but it cannot tell whether the audio is damaged or cut short; `-verify` can. It checks the document in both cases. A file it cannot read is reported on standard error and the rest are still read; the exit status is then 1. With several files, `-json` prints one document per line, in the order the files were given. In Go, `osif.ReadInfo` does the same as `-info` and `osif.Read` the same as `-info -verify`.
 
 ### Layout
 

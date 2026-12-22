@@ -43,7 +43,7 @@ jobs:
           go build -o "$RUNNER_TEMP/osif-render" ./cmd/osif-render
           for f in examples/*/*.osif.flac; do
             echo "::group::$f"
-            "$RUNNER_TEMP/osif-render" -info -i "$f"
+            "$RUNNER_TEMP/osif-render" -info -verify -i "$f"
             echo "::endgroup::"
           done
 

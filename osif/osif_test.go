@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"errors"
 	"math"
+	"reflect"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -107,6 +109,74 @@ func TestEightAndTwentyFourBit(t *testing.T) {
 	}
 }
 
+// TestShortLastBlock encodes lengths around the block size, including ones that
+// leave a last block, or a whole stream, of fewer than 16 frames.
+func TestShortLastBlock(t *testing.T) {
+	doc := `{"format":"OSIF","version":"1.0.0","regions":[],"instruments":[]}`
+	var lengths []int
+	for i := 1; i <= 17; i++ {
+		lengths = append(lengths, i, 4096+i, 8192+i)
+	}
+	lengths = append(lengths, 4095, 4096, 4120, 8192)
+	for _, n := range lengths {
+		left, right := sine(n, 44100, 440, 0.5), sine(n, 44100, 220, 0.25)
+		for _, samples := range [][][]int32{{left}, {left, right}} {
+			f, err := Read(bytes.NewReader(build(t, samples, doc, nil)))
+			if err != nil {
+				t.Errorf("%d frames, %d channels: %v", n, len(samples), err)
+				continue
+			}
+			for ch := range samples {
+				if !slices.Equal(f.Samples[ch], samples[ch]) {
+					t.Errorf("%d frames, %d channels: channel %d differs", n, len(samples), ch)
+				}
+			}
+		}
+	}
+}
+
+// TestReadInfo checks that ReadInfo needs only the header, and agrees with
+// Read on what the header says.
+func TestReadInfo(t *testing.T) {
+	data := build(t, [][]int32{sine(100000, 44100, 440, 0.5)}, testDoc, nil)
+	f, err := Read(bytes.NewReader(data))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, audio, err := splitFLAC(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	header := data[:len(data)-len(audio)]
+
+	// A stream cut right after the header has all ReadInfo needs, and Read
+	// rejects it.
+	info, err := ReadInfo(bytes.NewReader(header))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := &Info{Doc: f.Doc, RawDoc: f.RawDoc, SampleRate: f.SampleRate, Channels: f.Channels,
+		BitsPerSample: f.BitsPerSample, Frames: f.Frames, MD5: f.MD5}
+	if !reflect.DeepEqual(info, want) {
+		t.Errorf("got  %+v\nwant %+v", info, want)
+	}
+	if _, err := Read(bytes.NewReader(header)); err == nil {
+		t.Error("Read accepted a stream with no audio")
+	}
+	if _, err := ReadInfo(bytes.NewReader(header[:len(header)-1])); err == nil {
+		t.Error("ReadInfo accepted a cut header")
+	}
+
+	// It leaves the audio unread, apart from what its buffer holds.
+	r := bytes.NewReader(data)
+	if _, err := ReadInfo(r); err != nil {
+		t.Fatal(err)
+	}
+	if read := len(data) - r.Len(); read > len(header)+4096 {
+		t.Errorf("read %d bytes of a %d-byte header", read, len(header))
+	}
+}
+
 func TestReaderRejects(t *testing.T) {
 	s := [][]int32{sine(2000, 44100, 440, 0.5)}
 	cases := []struct {
@@ -204,6 +274,9 @@ func TestReaderRejects(t *testing.T) {
 		_, err := Read(bytes.NewReader(data))
 		if err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: got %v, want error containing %q", c.name, err, c.want)
+		}
+		if _, infoErr := ReadInfo(bytes.NewReader(data)); infoErr == nil || err != nil && infoErr.Error() != err.Error() {
+			t.Errorf("%s: ReadInfo got %v, Read got %v", c.name, infoErr, err)
 		}
 	}
 }
