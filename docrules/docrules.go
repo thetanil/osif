@@ -4,10 +4,10 @@
 // implements is the one in schema/README.md, "Rules the schema cannot check".
 //
 // It complements the schema rather than replacing it. Run both: a document
-// conforms when it validates against schema/osif-1.0.0.schema.json and Check
-// reports no problems. Check works on the raw JSON, so it does not stop at the
-// first shape error; where a value has the wrong shape it skips the rules that
-// need it and leaves that error to the schema.
+// conforms when it validates against the JSON Schema for its version (package
+// schema) and Check reports no problems. Check works on the raw JSON, so it
+// does not stop at the first shape error; where a value has the wrong shape it
+// skips the rules that need it and leaves that error to the schema.
 //
 // Every problem rejects the whole file. Check does not apply the per-object
 // error scoping that section 4 lets a reader use.

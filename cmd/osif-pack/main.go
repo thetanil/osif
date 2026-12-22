@@ -18,6 +18,7 @@ import (
 	"strings"
 
 	"github.com/thetanil/osif/osif"
+	"github.com/thetanil/osif/schema"
 	"github.com/thetanil/osif/wav"
 )
 
@@ -71,7 +72,7 @@ func run() error {
 		doc["format"] = "OSIF"
 	}
 	if _, ok := doc["version"]; !ok {
-		doc["version"] = "1.0.0"
+		doc["version"] = schema.Latest
 	}
 	enc, err := json.Marshal(doc)
 	if err != nil {

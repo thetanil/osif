@@ -1,0 +1,134 @@
+{
+  "format": "OSIF",
+  "version": "1.0.1",
+  "audio": {
+    "sampleRate": 44100,
+    "channels": 2,
+    "bitsPerSample": 24,
+    "frames": 529200,
+    "md5": "9E107D9D372BB6826BD81D3542A419D6"
+  },
+  "regions": [
+    {
+      "id": "kick",
+      "name": "Kick 01",
+      "start": 0,
+      "end": 22050,
+      "oneShot": true,
+      "pitched": false,
+      "annotations": {
+        "osif.loudness": { "lufs": -16.4, "peak": 0.89 },
+        "org.example.labels": {
+          "version": "3",
+          "generator": "labeler 0.4.1",
+          "drum_class": { "value": "kick", "confidence": 0.91 }
+        }
+      }
+    },
+    { "id": "kick-rev", "start": 0, "end": 22050, "reverse": true, "oneShot": true },
+    { "id": "snare", "start": 22050, "end": 44100, "gain": 1.4, "pan": -0.3, "oneShot": true },
+    {
+      "id": "pad",
+      "name": "Warm pad C3",
+      "start": 44100,
+      "end": 529200,
+      "root": { "key": 48, "cents": -3.5 },
+      "loop": { "start": 200000, "end": 485100, "mode": "forward" },
+      "sustainLoop": { "start": 100000, "end": 150000, "mode": "pingpong" },
+      "extensions": { "org.example.granular": { "grain": 0.05 } }
+    },
+    {
+      "id": "cycle",
+      "start": 100,
+      "end": 200,
+      "root": { "hz": 441 },
+      "loop": { "start": 0, "end": 100 }
+    }
+  ],
+  "instruments": [
+    {
+      "id": "kit",
+      "requires": ["osif.modulation"],
+      "name": "Dusty Kit",
+      "shortName": "DUSTYKIT",
+      "volume": 1.0,
+      "pan": 0.0,
+      "keymap": [
+        { "keys": [36, 36], "region": "kick" },
+        { "keys": [37, 37], "region": "kick-rev" },
+        { "keys": [38, 40], "region": "snare" }
+      ],
+      "voice": { "maxVoices": 1 },
+      "modulators": [
+        { "id": "vel", "type": "tracking", "target": "volume", "amount": 1,
+          "source": "velocity", "in": [0, 1], "out": [0, 1] },
+        { "id": "pan", "type": "random", "target": "pan", "amount": 0.3, "out": [-1, 1] }
+      ],
+      "seed": 4294967295,
+      "referenceTempo": { "bpm": 92.5 }
+    },
+    {
+      "id": "pad",
+      "name": "Warm Pad",
+      "volume": 0.8,
+      "pan": -0.25,
+      "keymap": [{ "keys": [0, 127], "region": "pad" }],
+      "tuning": {
+        "referenceHz": 432,
+        "frequencies": [
+          { "key": 60, "hz": 256.0 },
+          { "key": 61, "hz": 273.07 }
+        ]
+      },
+      "voice": { "maxVoices": 0, "fadeout": { "seconds": 0.5 }, "velocityAmount": 0.25 },
+      "filter": { "mode": "lowpass", "cutoff": { "hz": 1800 }, "resonance": 0.35, "slope": 24 },
+      "modulators": [
+        { "id": "amp", "type": "adsr", "target": "volume", "amount": 1.0,
+          "attack": { "seconds": 0.012 }, "decay": { "seconds": 0.2 },
+          "sustain": 0.7, "release": { "seconds": 0.4 } },
+        { "id": "vib", "type": "lfo", "target": "pitch", "amount": 30,
+          "shape": "sine", "rate": { "beats": [1, 4] }, "trigger": "retrigger",
+          "fadeIn": { "seconds": 0.5 } },
+        { "id": "vibDepth", "type": "tracking", "target": "mod.amount", "of": "vib",
+          "amount": 1.0, "source": "velocity", "in": [0, 1], "out": [0.2, 1.0] },
+        { "id": "vibRate", "type": "random", "target": "mod.rate", "of": "vib",
+          "amount": 2, "out": [0, 1] },
+        { "id": "env", "type": "points", "target": "cutoff", "amount": 2400,
+          "points": [
+            { "time": { "seconds": 0 }, "value": 0 },
+            { "time": { "seconds": 0.01 }, "value": 1 },
+            { "time": { "seconds": 0.4 }, "value": 0.5 },
+            { "time": { "seconds": 1.2 }, "value": 0 }
+          ],
+          "sustain": 2 },
+        { "id": "panEnv", "type": "points", "target": "pan", "amount": 1,
+          "points": [
+            { "time": { "beats": [0, 1] }, "value": -1 },
+            { "time": { "beats": [1, 2] }, "value": 1 },
+            { "time": { "beats": [1, 1] }, "value": -1 }
+          ],
+          "sustain": [0, 2],
+          "loop": [0, 1] },
+        { "id": "swell", "type": "ahd", "target": "resonance", "amount": 0.2,
+          "attack": { "beats": [1, 8] }, "hold": { "seconds": 0 }, "decay": { "seconds": 1 } },
+        { "id": "wobble", "type": "lfo", "target": "cutoff", "amount": 600,
+          "shape": "random", "rate": { "hz": 5.5 }, "phase": 0.25, "trigger": "free" }
+      ],
+      "requires": ["osif.filter", "osif.modulation", "osif.polyphony", "osif.sustainLoop", "org.example.granular"],
+      "annotations": { "osif.loudness": { "lufs": -20.1, "peak": 0.5 } }
+    }
+  ],
+  "annotations": {
+    "org.example.labels": { "beats": [0, 11025, 22050] }
+  },
+  "meta": {
+    "name": "Dusty Kit",
+    "author": "Example",
+    "license": "CC0-1.0 OR LicenseRef-Example",
+    "copyright": "2026 Example",
+    "url": "https://example.org/dusty-kit",
+    "description": "A drum kit and a pad.",
+    "tags": ["drums", "pad", "lo-fi", "808"]
+  },
+  "extensions": { "org.example.library": { "series": 1 } }
+}

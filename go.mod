@@ -2,7 +2,11 @@ module github.com/thetanil/osif
 
 go 1.24.7
 
-require github.com/mewkiz/flac v1.0.14
+require (
+	github.com/mewkiz/flac v1.0.14
+	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3
+	golang.org/x/text v0.14.0
+)
 
 require (
 	github.com/icza/bitio v1.1.0 // indirect

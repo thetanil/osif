@@ -1,7 +1,8 @@
 name: Release
 
 # Publishes a GitHub release for a new version tag, with the core demos
-# rendered to Ogg Vorbis and the instrument file they were rendered from.
+# rendered to Ogg Vorbis, the instrument file they were rendered from, and
+# the command-line tools built for each platform.
 #
 # A released version is frozen (CLAUDE.md), so this workflow only ever
 # creates a release. It stops without changing anything when a release for
@@ -68,8 +69,15 @@ jobs:
             examples/core-demos/core-demos.osif.flac examples/core-demos/demos.json "$RUNNER_TEMP/demos"
           cp examples/core-demos/core-demos.osif.flac "$RUNNER_TEMP/demos/"
 
+      - name: Build the command-line tools
+        run: |
+          version="${TAG#v}"
+          .github/scripts/build_release.sh "$version" "$RUNNER_TEMP/dist"
+          go run ./cmd/osif-validate -schema | cmp - "schema/osif-$version.schema.json"
+
       - name: Create the release
         run: |
           gh release create "$TAG" --verify-tag --title "OSIF $TAG" --generate-notes \
             --notes-file "$RUNNER_TEMP/demos/DEMOS.md" \
-            "$RUNNER_TEMP"/demos/*.ogg "$RUNNER_TEMP/demos/core-demos.osif.flac"
+            "$RUNNER_TEMP"/demos/*.ogg "$RUNNER_TEMP/demos/core-demos.osif.flac" \
+            "$RUNNER_TEMP"/dist/*
