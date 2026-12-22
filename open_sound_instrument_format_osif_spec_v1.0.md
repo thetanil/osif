@@ -135,7 +135,7 @@ Editing the document changes the size of the `OSIF` block. A PADDING block lets 
 
 - The application ID is the four ASCII bytes `OSIF`, which is 0x4F534946.
 - FLAC application IDs are registered with IANA, first come first served, under RFC 9639.
-- `OSIF` was not in the [IANA registry](https://www.iana.org/assignments/flac/flac.xhtml) on 20 December 2026. The project will register it, and until then it is not registered to this project.
+- `OSIF` was not in the [IANA registry](https://www.iana.org/assignments/flac/flac.xhtml) on 20 December 2026. The project requested its registration on 22 December 2026. Until IANA lists it, it is not registered to this project.
 
 **File name**
 
@@ -982,7 +982,7 @@ These points are open. Everything except the deferred list must be settled befor
 
 These were settled on 20 December 2026 and are written into the sections named.
 
-- [x] Application ID: the project will register `OSIF` with IANA (section 3).
+- [x] Application ID: the project registers `OSIF` with IANA (section 3).
 - [x] Per-region pan: regions have `pan`, added to the instrument’s pan, in the core (sections 5 and 9.2).
 - [x] `ahd` and `adsr` on volume and pan are core. LFOs on volume and pan are above the core (sections 1 and 9.8).
 - [x] Velocity scales volume by default, through `voice.velocityAmount` (section 7).
@@ -991,7 +991,7 @@ These were settled on 20 December 2026 and are written into the sections named.
 - [x] Size limits: minimums every reader accepts, not hard caps (section 4).
 - [x] `meta` fields: seven optional fields, with `license` as an SPDX expression (section 4).
 
-These were settled for version 1.0 on 22 December 2026.
+These were settled for version 1.0 on 22 December 2026, when the proposal was accepted.
 
 - [x] Feature levels: every field in sections 5 to 9 is core or belongs to one of four features, and an instrument lists the features it uses in `requires` (sections 1, 4 and 5 to 9).
 - [x] The core pitch LFO is the one XI’s auto-vibrato can store: four shapes, retriggered, from phase 0 (section 9.8).
@@ -1002,7 +1002,8 @@ These were settled for version 1.0 on 22 December 2026.
 
 **To do**
 
-- [ ] Register the application ID `OSIF` with IANA.
+- [x] Request registration of the application ID `OSIF` with IANA. Requested on 22 December 2026.
+- [ ] Confirm that IANA lists `OSIF` in its registry.
 
 **Written**
 
