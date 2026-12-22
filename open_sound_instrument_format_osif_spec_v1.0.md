@@ -998,12 +998,12 @@ These were settled for version 1.0 on 22 December 2026, when the proposal was ac
 - [x] Three core cases go beyond what XI stores, because they cost a player nothing: unpitched regions on a key range, `velocityAmount` below 1, and a `points` loop baked with other envelopes (section 9.8).
 - [x] Tuning has no level and stays advisory (sections 4 and 6).
 - [x] Version 0.1.0 documents: a version 1 reader may read them, working out the features each instrument uses (section 4).
+- [x] Export-only work does not hold up 1.0: XRNI tuning and the checks against the target formats are deferred.
 - [x] Features above the core in the reference renderer: it implements all of them (section 11).
 
 **To do**
 
 - [x] Request registration of the application ID `OSIF` with IANA. Requested on 22 December 2026.
-- [ ] Confirm that IANA lists `OSIF` in its registry.
 
 **Written**
 
@@ -1017,6 +1017,7 @@ These needed no decision, only text, and were written on 20 December 2026.
 
 **Deferred to a later version**
 
+- [ ] Confirm that IANA lists `OSIF` in its registry. Version 1.0 is released while the request is pending.
 - [ ] XRNI tuning: how `tuning` is written as the Scala tuning of Renoise 3.5, and whether a map of keys to frequencies can be exact. It affects export only.
 - [ ] Wavetable scanning and granular playback, as a separate optional specification. It needs a modulation target that moves the loop through the audio.
 - [ ] Partial loading: let a reader skip only the regions and instruments that break a rule and load the rest of the file, instead of rejecting it whole (section 4).
