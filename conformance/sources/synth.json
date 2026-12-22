@@ -1,6 +1,6 @@
 {
   "format": "OSIF",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "regions": [
     { "id": "looped", "name": "Forward loop, root in Hz", "start": 0, "end": 8000,
       "root": { "hz": 250 }, "loop": { "start": 4000, "end": 8000 } },

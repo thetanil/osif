@@ -1,16 +1,22 @@
-// Command osif-validate checks OSIF documents against the rules of the draft
-// specification that the JSON Schema cannot express: unique ids, references
-// to regions and modulators, keymap overlaps, region and loop bounds, point
-// envelope order and indices, tuning keys, the SPDX license expression, tag
-// case and the URL. The full list is in schema/README.md.
+// Command osif-validate checks OSIF documents. It checks the shape of each
+// document against the JSON Schema for the version the document names, and
+// then the rules the schema cannot express: unique ids, references to regions
+// and modulators, keymap overlaps, region and loop bounds, point envelope
+// order and indices, tuning keys, the SPDX license expression, tag case and
+// the URL. The full list is in schema/README.md.
 //
 //	osif-validate kit.osif.flac
 //	osif-validate -implements org.example.granular kit.json
 //
 // Each argument is either an OSIF file, from which the document is read out of
 // the OSIF application block and its audio object is compared with STREAMINFO,
-// or a bare JSON document. Run the JSON Schema as well: this command does not
-// check the shape of the document.
+// or a bare JSON document.
+//
+// The schemas are built into the program. -schema writes one to standard
+// output, the latest or the version given as the argument:
+//
+//	osif-validate -schema > osif.schema.json
+//	osif-validate -schema 1.0.0
 //
 // Any problem rejects the whole file. The exit status is 0 when every file
 // passes, 1 when any file is rejected, and 2 on a usage or read error.
@@ -30,6 +36,7 @@ import (
 	"github.com/mewkiz/flac/meta"
 	"github.com/thetanil/osif/docrules"
 	"github.com/thetanil/osif/osif"
+	"github.com/thetanil/osif/schema"
 )
 
 func main() {
@@ -42,12 +49,17 @@ func run(args []string, stdout, stderr io.Writer) int {
 	implements := fs.String("implements", "", "comma-separated extension keys and features (such as osif.filter) this reader implements; when set, every name in an instrument's requires must be one of them")
 	core := fs.Bool("core", false, "check as a core player: with -implements, only the listed features and extensions count as implemented; alone, none do")
 	quiet := fs.Bool("q", false, "print only rejected files")
+	printSchema := fs.Bool("schema", false, "write the JSON Schema to standard output and exit: the latest, or the version given as the argument ("+strings.Join(schema.Versions(), ", ")+")")
 	fs.Usage = func() {
 		fmt.Fprintln(stderr, "usage: osif-validate [-core] [-implements names] [-q] file...")
+		fmt.Fprintln(stderr, "       osif-validate -schema [version]")
 		fs.PrintDefaults()
 	}
 	if err := fs.Parse(args); err != nil {
 		return 2
+	}
+	if *printSchema {
+		return writeSchema(fs.Args(), stdout, stderr)
 	}
 	if fs.NArg() == 0 {
 		fs.Usage()
@@ -95,6 +107,28 @@ func run(args []string, stdout, stderr io.Writer) int {
 	return status
 }
 
+// writeSchema writes the schema for the version in args, or the latest.
+func writeSchema(args []string, stdout, stderr io.Writer) int {
+	version := schema.Latest
+	switch len(args) {
+	case 0:
+	case 1:
+		version = args[0]
+	default:
+		fmt.Fprintln(stderr, "osif-validate: -schema takes at most one version")
+		return 2
+	}
+	raw, err := schema.JSON(version)
+	if err == nil {
+		_, err = stdout.Write(raw)
+	}
+	if err != nil {
+		fmt.Fprintln(stderr, "osif-validate:", err)
+		return 2
+	}
+	return 0
+}
+
 // checkFile reads path as an OSIF file if it starts with the FLAC marker, and
 // as a JSON document otherwise. A broken container is a problem with the
 // file, not a read error.
@@ -104,14 +138,19 @@ func checkFile(path string, opt docrules.Options) ([]docrules.Problem, error) {
 		return nil, err
 	}
 	if !bytes.HasPrefix(data, []byte("fLaC")) {
-		return docrules.Check(data, opt), nil
+		return checkDocument(data, opt), nil
 	}
 	doc, si, err := readContainer(data)
 	if err != nil {
 		return []docrules.Problem{{Message: err.Error()}}, nil
 	}
 	opt.StreamInfo = si
-	return docrules.Check(doc, opt), nil
+	return checkDocument(doc, opt), nil
+}
+
+// checkDocument runs the schema, then the rules it cannot express.
+func checkDocument(doc []byte, opt docrules.Options) []docrules.Problem {
+	return append(schema.Check(doc), docrules.Check(doc, opt)...)
 }
 
 // readContainer returns the document in the single OSIF application block and

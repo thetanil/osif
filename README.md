@@ -7,7 +7,7 @@ The specification is [open_sound_instrument_format_osif_spec_v1.0.md](open_sound
 | --- | --- |
 | Specification | [open_sound_instrument_format_osif_spec_v1.0.md](open_sound_instrument_format_osif_spec_v1.0.md) |
 | JSON Schema for the document | [schema/](schema/) |
-| Validator for the rules the schema cannot express | [cmd/osif-validate](cmd/osif-validate/), see [Validating a document](#validating-a-document) |
+| Validator, with the schema built in | [cmd/osif-validate](cmd/osif-validate/), see [Validating a document](#validating-a-document) |
 | Conformance test vectors | [conformance/](conformance/), see [Conformance test vectors](#conformance-test-vectors) |
 | Reference renderer | [cmd/osif-render](cmd/osif-render/), see [Reference renderer](#reference-renderer) |
 
@@ -34,7 +34,7 @@ python3 .github/scripts/render_demos.py ./osif-render examples/core-demos/core-d
 
 ## Validating a document
 
-A document is valid when it passes both the JSON Schema and `osif-validate`. The schema checks the shape of each object; `osif-validate` checks the rules that compare values across objects, such as unique ids, references to regions and modulators, keymap overlaps, region and loop bounds, point envelope order, tuning keys, the SPDX license expression, and that each instrument's `requires` lists exactly the features it uses. [schema/README.md](schema/README.md) lists both sets of rules.
+`osif-validate` checks a document in two parts. The JSON Schema, which is built into the program, checks the shape of each object, using the schema for the `version` the document names. The rest are the rules that compare values across objects or that the schema cannot express, such as unique ids, references to regions and modulators, keymap overlaps, region and loop bounds, point envelope order, tuning keys, the SPDX license expression, and that each instrument's `requires` lists exactly the features it uses. [schema/README.md](schema/README.md) lists both sets of rules.
 
 ```sh
 # Check an OSIF file or a bare JSON document; give as many as you like
@@ -46,9 +46,12 @@ go run ./cmd/osif-validate -implements org.example.granular my.osif.flac
 # Check as a core player, which implements no feature: instruments that need one are listed
 go run ./cmd/osif-validate -core my.osif.flac
 
-# Check the shape against the schema (needs Python and jsonschema)
-python schema/tests/run.py
+# Write the built-in schema to standard output: the latest, or a given version
+go run ./cmd/osif-validate -schema > osif.schema.json
+go run ./cmd/osif-validate -schema 1.0.0
 ```
+
+Each release from v1.0.1 on attaches `osif-validate`, `osif-render` and `osif-pack` built for Linux, macOS and Windows, so none of this needs Go.
 
 `osif-validate` reports every problem with a JSON Pointer, and any problem rejects the whole file. Given an OSIF file, it reads the document from the `OSIF` application block and also compares the `audio` object with STREAMINFO. `-q` prints only rejected files. The exit status is 0 when every file passes, 1 when any file is rejected, and 2 on a usage or read error.
 
@@ -113,6 +116,7 @@ go run ./cmd/osif-pack -audio my.wav -doc my.json -o my.osif.flac
 | `rng` | The xoshiro128\*\* generator of section 9.7, checked against its test vectors |
 | `wav` | WAV reading and writing |
 | `docrules` | The document rules JSON Schema cannot express (listed in [schema/README.md](schema/README.md)), and SPDX expression checking |
+| `schema` | The published JSON Schemas, embedded, and validation against them |
 | `conformance` | The test vectors, the test that checks the renderer against them, and the generator in `conformance/gen` |
 | `cmd/osif-render`, `cmd/osif-pack`, `cmd/osif-validate` | Command-line tools |
 
@@ -148,4 +152,4 @@ Implementation choices where the draft leaves room:
 
 Releases are git tags named `vMAJOR.MINOR.PATCH` on `main`; the first is [v0.1.0](https://github.com/thetanil/osif/releases/tag/v0.1.0). A released version never changes: any later change, however small, is released under a new version number.
 
-Pushing an annotated tag `vMAJOR.MINOR.PATCH` on a commit of `main` whose CI passed runs [the release workflow](.github/workflows/release.yml). It checks that `schema/osif-MAJOR.MINOR.PATCH.schema.json` exists, renders the core demos and creates the GitHub release with an Ogg file for each demo and `core-demos.osif.flac`. The workflow refuses a tag that already has a release. v0.1.0 was tagged before the workflow existed, so it has no demos attached. CI uploads the same files as the `core-demos` artifact on every pull request, so the demos can be heard before a release.
+Pushing an annotated tag `vMAJOR.MINOR.PATCH` on a commit of `main` whose CI passed runs [the release workflow](.github/workflows/release.yml). It checks that `schema/osif-MAJOR.MINOR.PATCH.schema.json` exists, renders the core demos, builds the command-line tools with [build_release.sh](.github/scripts/build_release.sh), and creates the GitHub release with an Ogg file for each demo, `core-demos.osif.flac`, an archive of the tools for each platform and `SHA256SUMS`. The workflow refuses a tag that already has a release. Make the tag with `git tag -a` and push it, and let the workflow create the release: a tag made on GitHub's release page is lightweight, and the workflow refuses it. v0.1.0 was tagged before the workflow existed and v1.0.0 was made on the release page, so neither has files attached. CI uploads the same files as the `core-demos` artifact on every pull request, so the demos can be heard before a release.

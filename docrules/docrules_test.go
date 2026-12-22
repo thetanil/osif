@@ -11,7 +11,7 @@ import (
 
 // validDir holds the documents the schema tests accept. Every one must also
 // pass these rules.
-const validDir = "../schema/tests/1.0.0/valid"
+const validDir = "../schema/tests/1.0.1/valid"
 
 func TestValidDocuments(t *testing.T) {
 	paths, _ := filepath.Glob(filepath.Join(validDir, "*.json"))

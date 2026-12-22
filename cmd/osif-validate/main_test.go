@@ -50,10 +50,16 @@ func TestRejects(t *testing.T) {
 	}
 	flacPath := write("mismatch.osif.flac", mismatched)
 	// A bare JSON document with a duplicate region id.
-	jsonPath := write("dup.json", []byte(`{"regions":[{"id":"a","start":0,"end":1},{"id":"a","start":0,"end":1}]}`))
+	jsonPath := write("dup.json", []byte(`{"format":"OSIF","version":"1.0.1",
+		"audio":{"sampleRate":44100,"channels":1,"bitsPerSample":16,"frames":10,"md5":"9e107d9d372bb6826bd81d3542a419d6"},
+		"regions":[{"id":"a","start":0,"end":1},{"id":"a","start":0,"end":1}],"instruments":[]}`))
+	// A document only the schema rejects: a misspelt field and an all-zero md5.
+	shapePath := write("shape.json", []byte(`{"format":"OSIF","version":"1.0.1",
+		"audio":{"sampleRate":44100,"channels":1,"bitsPerSample":16,"frames":10,"md5":"00000000000000000000000000000000"},
+		"regions":[{"id":"a","start":0,"end":1,"gian":1}],"instruments":[]}`))
 
 	var out, errOut bytes.Buffer
-	if code := run([]string{flacPath, jsonPath}, &out, &errOut); code != 1 {
+	if code := run([]string{flacPath, jsonPath, shapePath}, &out, &errOut); code != 1 {
 		t.Fatalf("want exit 1, got %d\n%s%s", code, out.String(), errOut.String())
 	}
 	for _, want := range []string{
@@ -61,6 +67,9 @@ func TestRejects(t *testing.T) {
 		"/audio/sampleRate: is 1 but STREAMINFO says",
 		"dup.json: rejected, 1 problem",
 		`/regions/1/id: duplicate region id "a"`,
+		"shape.json: rejected, 2 problems",
+		"/regions/0: additional properties 'gian' not allowed",
+		"/audio/md5: is a value the schema excludes",
 	} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("output lacks %q:\n%s", want, out.String())
@@ -75,6 +84,31 @@ func TestUsageAndReadErrors(t *testing.T) {
 	}
 	if code := run([]string{filepath.Join(t.TempDir(), "missing.json")}, &out, &errOut); code != 2 {
 		t.Errorf("missing file: want exit 2, got %d", code)
+	}
+}
+
+func TestPrintSchema(t *testing.T) {
+	for _, tc := range []struct {
+		args []string
+		file string
+	}{
+		{[]string{"-schema"}, "osif-1.0.1.schema.json"},
+		{[]string{"-schema", "1.0.0"}, "osif-1.0.0.schema.json"},
+	} {
+		want, err := os.ReadFile(filepath.Join("../../schema", tc.file))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out, errOut bytes.Buffer
+		if code := run(tc.args, &out, &errOut); code != 0 || !bytes.Equal(out.Bytes(), want) || errOut.Len() > 0 {
+			t.Errorf("%v: exit %d, %d bytes, want %s unchanged\n%s", tc.args, code, out.Len(), tc.file, errOut.String())
+		}
+	}
+	for _, args := range [][]string{{"-schema", "9.9.9"}, {"-schema", "1.0.0", "1.0.1"}} {
+		var out, errOut bytes.Buffer
+		if code := run(args, &out, &errOut); code != 2 || out.Len() > 0 || errOut.Len() == 0 {
+			t.Errorf("%v: want exit 2 and only an error, got %d, %q", args, code, out.String())
+		}
 	}
 }
 

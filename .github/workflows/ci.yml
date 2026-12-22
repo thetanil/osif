@@ -47,6 +47,19 @@ jobs:
             echo "::endgroup::"
           done
 
+  binaries:
+    name: Release binaries
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - name: Build and check the release archives
+        run: .github/scripts/build_release.sh 0.0.0-ci "$RUNNER_TEMP/dist"
+
   demos:
     name: Core demos
     runs-on: ubuntu-latest
@@ -99,4 +112,4 @@ jobs:
         run: python schema/tests/run.py
 
       - name: Validate documents embedded in the examples
-        run: python .github/scripts/check_examples.py schema/osif-1.0.0.schema.json examples/*/*.osif.flac
+        run: python .github/scripts/check_examples.py schema/osif-1.0.1.schema.json examples/*/*.osif.flac

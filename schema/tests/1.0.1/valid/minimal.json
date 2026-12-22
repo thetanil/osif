@@ -1,0 +1,17 @@
+{
+  "format": "OSIF",
+  "version": "1.0.1",
+  "audio": {
+    "sampleRate": 44100,
+    "channels": 1,
+    "bitsPerSample": 16,
+    "frames": 22050,
+    "md5": "9e107d9d372bb6826bd81d3542a419d6"
+  },
+  "regions": [
+    { "id": "hit", "start": 0, "end": 22050 }
+  ],
+  "instruments": [
+    { "id": "hit", "keymap": [{ "keys": [60, 60], "region": "hit" }] }
+  ]
+}
