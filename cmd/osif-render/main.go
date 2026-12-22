@@ -2,6 +2,11 @@
 // instrument of an OSIF file and writes the result to a WAV file.
 //
 //	osif-render -i kit.osif.flac -instrument kit -note 36 -note 38:1:1:0.5 -o out.wav
+//
+// With -info it prints a one-line summary of each file instead, reading only
+// the files' headers:
+//
+//	osif-render -info *.osif.flac
 package main
 
 import (
@@ -51,12 +56,27 @@ func run() error {
 		tail      = flag.Float64("tail", 10, "seconds voices may sound after the last note-off")
 		trace     = flag.String("trace", "", "write control values as JSON test vectors to this file")
 		traceRate = flag.Float64("trace-rate", 100, "control rate of -trace, in Hz")
-		info      = flag.Bool("info", false, "print the file's instruments and regions, and exit")
+		info      = flag.Bool("info", false, "print a one-line summary of each file, given with -i or as arguments, and exit; reads only the header")
+		asJSON    = flag.Bool("json", false, "with -info, print each file's whole document as one line of JSON")
+		verify    = flag.Bool("verify", false, "with -info, also decode the audio and check its MD5 signature")
 		noDeclick = flag.Bool("no-declick", false, "write the frames and gains exactly, without the smoothing that stops voices clicking")
 		notes     noteFlags
 	)
 	flag.Var(&notes, "note", "note as key[:velocity[:start[:duration]]], times in beats (repeatable; default duration 1 beat)")
 	flag.Parse()
+	if *info {
+		files := flag.Args()
+		if *in != "" {
+			files = append([]string{*in}, files...)
+		}
+		if len(files) == 0 {
+			return errors.New("-info needs at least one file")
+		}
+		return printInfo(os.Stdout, os.Stderr, files, *asJSON, *verify)
+	}
+	if *asJSON || *verify {
+		return errors.New("-json and -verify only work with -info")
+	}
 	if *in == "" {
 		flag.Usage()
 		return errors.New("-i is required")
@@ -65,10 +85,6 @@ func run() error {
 	f, err := osif.ReadFile(*in)
 	if err != nil {
 		return err
-	}
-	if *info {
-		printInfo(f)
-		return nil
 	}
 	if *instID == "" {
 		if len(f.Doc.Instruments) == 0 {
@@ -194,38 +210,4 @@ func readNotes(path string, bpm float64) ([]render.Note, error) {
 		notes = append(notes, render.Note{Key: n.Key, Velocity: vel, Start: n.Start.Sec(bpm), Duration: dur})
 	}
 	return notes, nil
-}
-
-func printInfo(f *osif.File) {
-	a := f.Doc.Audio
-	fmt.Printf("OSIF %s: %d Hz, %d ch, %d bit, %d frames (%.3f s)\n",
-		f.Doc.Version, a.SampleRate, a.Channels, a.BitsPerSample, a.Frames, float64(a.Frames)/float64(a.SampleRate))
-	fmt.Printf("regions:\n")
-	for _, r := range f.Doc.Regions {
-		fmt.Printf("  %-16s frames %d..%d", r.ID, r.Start, r.End)
-		if r.Loop != nil {
-			fmt.Printf(" loop %d..%d %s", r.Loop.Start, r.Loop.End, modeName(r.Loop))
-		}
-		if r.Reverse {
-			fmt.Print(" reverse")
-		}
-		if r.OneShot {
-			fmt.Print(" one-shot")
-		}
-		fmt.Println()
-	}
-	fmt.Printf("instruments:\n")
-	for _, in := range f.Doc.Instruments {
-		fmt.Printf("  %-16s %q, %d keymap entries, %d modulators\n", in.ID, in.Name, len(in.Keymap), len(in.Modulators))
-		for _, e := range in.Keymap {
-			fmt.Printf("    keys %3d..%3d -> %s\n", e.Keys[0], e.Keys[1], e.Region)
-		}
-	}
-}
-
-func modeName(l *osif.Loop) string {
-	if l.PingPong() {
-		return "pingpong"
-	}
-	return "forward"
 }

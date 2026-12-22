@@ -136,9 +136,10 @@ func EncodePCM(samples [][]int32, sampleRate uint32, bitsPerSample int) ([]byte,
 			return nil, errors.New("channels differ in length")
 		}
 	}
+	const block = 4096
 	info := &meta.StreamInfo{
-		BlockSizeMin:  4096,
-		BlockSizeMax:  4096,
+		BlockSizeMin:  block,
+		BlockSizeMax:  block,
 		SampleRate:    sampleRate,
 		NChannels:     uint8(nch),
 		BitsPerSample: uint8(bitsPerSample),
@@ -152,7 +153,6 @@ func EncodePCM(samples [][]int32, sampleRate uint32, bitsPerSample int) ([]byte,
 	if nch == 2 {
 		chans = frame.ChannelsLR
 	}
-	const block = 4096
 	for off := 0; off < n; off += block {
 		end := min(off+block, n)
 		fr := &frame.Frame{Header: frame.Header{
@@ -177,7 +177,23 @@ func EncodePCM(samples [][]int32, sampleRate uint32, bitsPerSample int) ([]byte,
 	if err := enc.Close(); err != nil {
 		return nil, err
 	}
+	setMinBlockSizes(ws.buf, block)
 	return ws.buf, nil
+}
+
+// setMinBlockSizes corrects the STREAMINFO block sizes the encoder wrote when
+// the last block has fewer than 16 frames. FLAC does not count the last block
+// in the minimum, and allows no block size below 16 in STREAMINFO (RFC 9639,
+// section 8.2), but the encoder counts every block. Sizes of 16 and over are
+// left as the encoder wrote them, so that all other audio encodes to the same
+// bytes as in earlier versions.
+func setMinBlockSizes(stream []byte, block uint16) {
+	const minSize, maxSize = 8, 10 // after the marker and the block header
+	for _, off := range []int{minSize, maxSize} {
+		if binary.BigEndian.Uint16(stream[off:]) < 16 {
+			binary.BigEndian.PutUint16(stream[off:], block)
+		}
+	}
 }
 
 type memWriteSeeker struct {
