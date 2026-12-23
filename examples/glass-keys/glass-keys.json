@@ -1,6 +1,6 @@
 {
   "format": "OSIF",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "audio": {
     "sampleRate": 44100,
     "channels": 1,

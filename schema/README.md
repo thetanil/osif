@@ -1,10 +1,10 @@
 # OSIF JSON Schema
 
-`osif-1.0.1.schema.json` is the JSON Schema (draft 2020-12) for the document stored in the `OSIF` application block of an OSIF file, as defined in [specification 1.0](../open_sound_instrument_format_osif_spec_v1.0.md). One schema file is published for each version of the specification, and each stays unchanged once its version is released: `osif-0.1.0.schema.json` is the schema of the 0.1.0 draft, as tagged `v0.1.0`, and `osif-1.0.0.schema.json` is the schema of version 1.0.0.
+`osif-1.0.2.schema.json` is the JSON Schema (draft 2020-12) for the document stored in the `OSIF` application block of an OSIF file, as defined in [specification 1.0](../open_sound_instrument_format_osif_spec_v1.0.md). One schema file is published for each version of the specification, and each stays unchanged once its version is released: `osif-0.1.0.schema.json` is the schema of the 0.1.0 draft, as tagged `v0.1.0`, and `osif-1.0.0.schema.json` and `osif-1.0.1.schema.json` are the schemas of versions 1.0.0 and 1.0.1.
 
-The 1.0.1 schema accepts the same documents as the 1.0.0 schema, apart from the value of `version`. Its `md5` pattern has no lookahead, so every pattern compiles with Go's `regexp` package and other RE2 engines; the two older schemas need an engine with lookahead.
+The 1.0.2, 1.0.1 and 1.0.0 schemas accept the same documents, apart from the value of `version`. From 1.0.1 on, the `md5` pattern has no lookahead, so every pattern compiles with Go's `regexp` package and other RE2 engines; the two schemas before it need an engine with lookahead.
 
-All of them are built into `osif-validate`, which checks each document against the schema for the version it names. `osif-validate -schema` writes the latest schema to standard output, and `osif-validate -schema 1.0.0` writes that version's. Go programs can use the package in this folder, `github.com/thetanil/osif/schema`. A new schema file also needs an entry in `versions` in [schema.go](schema.go).
+All of them are built into `osif-validate`, which checks each document against the schema for the version it names. `osif-validate -schema` writes the latest schema to standard output, and `osif-validate -schema 1.0.0` writes that version's. Go programs can use the package in this folder, `github.com/thetanil/osif/schema`. For a new version, add its schema file, set `Version` in [docrules.go](../docrules/docrules.go), and list the version before it in `versions` in [schema.go](schema.go).
 
 ## What the schema checks
 
@@ -56,7 +56,7 @@ JSON Schema cannot compare values across objects or within arrays, so a writer o
 
 ## Tests
 
-Each schema has a folder of tests named for its version, such as `tests/1.0.1/`. Its `valid/` holds documents that must validate, and its `invalid.json` lists cases that each patch one of those documents and must fail. Run every version's tests with:
+Each schema has a folder of tests named for its version, such as `tests/1.0.2/`. Its `valid/` holds documents that must validate, and its `invalid.json` lists cases that each patch one of those documents and must fail. Run every version's tests with:
 
 ```sh
 pip install jsonschema

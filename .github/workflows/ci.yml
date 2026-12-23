@@ -112,4 +112,4 @@ jobs:
         run: python schema/tests/run.py
 
       - name: Validate documents embedded in the examples
-        run: python .github/scripts/check_examples.py schema/osif-1.0.1.schema.json examples/*/*.osif.flac
+        run: python .github/scripts/check_examples.py schema/osif-1.0.2.schema.json examples/*/*.osif.flac

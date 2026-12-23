@@ -1,12 +1,12 @@
-# Open Sound Instrument Format (OSIF): specification 1.0.1
+# Open Sound Instrument Format (OSIF): specification 1.0.2
 
 Dec 22, 2026 · Theta Nil
 
 ## 1. Status and scope
 
-This is version 1.0.1 of an open interchange format for sample-based instruments. A file is an ordinary FLAC audio file that also carries one JSON document, and that document describes one or more instruments that play regions of the audio.
+This is version 1.0.2 of an open interchange format for sample-based instruments. A file is an ordinary FLAC audio file that also carries one JSON document, and that document describes one or more instruments that play regions of the audio.
 
-Version 1.0.1 changes no field and no rule of version 1.0.0. It publishes a new JSON Schema whose patterns also compile in regular expression engines without lookahead. Where this text says version 1.0, it means both.
+Versions 1.0.1 and 1.0.2 change no field and no rule of version 1.0.0. Version 1.0.1 publishes a new JSON Schema whose patterns also compile in regular expression engines without lookahead. Version 1.0.2 changes only the tools and the Go packages released with it. Where this text says version 1.0, it means all three.
 
 The format is named Open Sound Instrument Format, abbreviated OSIF. This draft also calls it “the format”.
 
@@ -171,7 +171,7 @@ The document is one JSON object holding the audio description, the regions and t
 ```json
 {
   "format": "OSIF",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "audio": { },
   "regions": [ ],
   "instruments": [ ],
@@ -1045,7 +1045,7 @@ This appendix is informative. Each example is a real file in the repository’s 
 ```json
 {
   "format": "OSIF",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "audio": {
     "sampleRate": 44100,
     "channels": 1,
@@ -1163,7 +1163,7 @@ Exported to XI at its reference tempo of 120 BPM, the instrument keeps its two r
 ```json
 {
   "format": "OSIF",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "audio": {
     "sampleRate": 44100,
     "channels": 1,
@@ -1249,7 +1249,7 @@ Exported to XI, `break` fits in one file, since its 9 regions are within the lim
 ```json
 {
   "format": "OSIF",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "audio": {
     "sampleRate": 44100,
     "channels": 1,

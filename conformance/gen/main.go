@@ -6,8 +6,6 @@
 package main
 
 import (
-	"encoding/json"
-	"errors"
 	"flag"
 	"fmt"
 	"math"
@@ -96,34 +94,15 @@ func buildSynth(dir string) error {
 	if err != nil {
 		return err
 	}
-	a, err := osif.StreamInfoAudio(audio)
-	if err != nil {
-		return err
-	}
 	src := filepath.Join(dir, "sources", "synth.json")
 	raw, err := os.ReadFile(src)
 	if err != nil {
 		return err
 	}
-	var doc map[string]any
-	if err := json.Unmarshal(raw, &doc); err != nil {
+	file, err := osif.Pack(audio, raw)
+	if err != nil {
 		return fmt.Errorf("%s: %w", src, err)
 	}
-	doc["audio"] = a
-	enc, err := json.Marshal(doc)
-	if err != nil {
-		return err
-	}
-	file, err := osif.Embed(audio, enc)
-	if err != nil {
-		return err
-	}
 	out := filepath.Join(dir, "sources", "synth.osif.flac")
-	if err := os.WriteFile(out, file, 0o644); err != nil {
-		return err
-	}
-	if _, err := osif.ReadFile(out); err != nil {
-		return errors.Join(fmt.Errorf("%s does not read back", out), err)
-	}
-	return nil
+	return os.WriteFile(out, file, 0o644)
 }

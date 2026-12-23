@@ -24,7 +24,7 @@ import (
 )
 
 // Version is the version of the specification this source tree implements.
-const Version = "1.0.1"
+const Version = "1.0.2"
 
 // Problem is one broken rule, located by a JSON Pointer into the document.
 type Problem struct {
