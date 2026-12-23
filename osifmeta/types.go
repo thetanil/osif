@@ -11,6 +11,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+
+	"github.com/thetanil/osif/docrules"
 )
 
 // Document is the JSON object stored in a file (section 4). Unknown fields are
@@ -117,6 +119,45 @@ type Instrument struct {
 	Requires       []string                   `json:"requires,omitempty"`
 	Annotations    map[string]json.RawMessage `json:"annotations,omitempty"`
 	Extensions     map[string]json.RawMessage `json:"extensions,omitempty"`
+
+	// later holds the whole stored object of an instrument that requires a
+	// feature of a later version. See UnknownFeature.
+	later json.RawMessage
+}
+
+// UnknownFeature returns the feature of a later version that the instrument
+// requires, or "" when it requires none. A reader skips such an instrument
+// without checking the rest of it, because it may hold values that this
+// version does not define (section 4, Feature levels).
+func (in *Instrument) UnknownFeature() string {
+	return docrules.UnknownFeature(in.Requires)
+}
+
+// UnmarshalJSON decodes an instrument. One that requires a feature of a later
+// version keeps only its id and requires, so that a value this version does
+// not know cannot fail the document. Its stored object is kept and written
+// back by MarshalJSON.
+func (in *Instrument) UnmarshalJSON(b []byte) error {
+	var head struct {
+		ID       string   `json:"id"`
+		Requires []string `json:"requires"`
+	}
+	if err := json.Unmarshal(b, &head); err == nil && docrules.UnknownFeature(head.Requires) != "" {
+		*in = Instrument{ID: head.ID, Requires: head.Requires, later: bytes.Clone(b)}
+		return nil
+	}
+	type plain Instrument
+	return json.Unmarshal(b, (*plain)(in))
+}
+
+// MarshalJSON encodes an instrument, and writes one that requires a feature
+// of a later version as it was stored.
+func (in Instrument) MarshalJSON() ([]byte, error) {
+	if in.later != nil {
+		return in.later, nil
+	}
+	type plain Instrument
+	return json.Marshal(plain(in))
 }
 
 // VolumeOrDefault returns volume, default 1.

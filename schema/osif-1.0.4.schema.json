@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://raw.githubusercontent.com/thetanil/osif/main/schema/osif-1.0.3.schema.json",
-  "title": "OSIF document, version 1.0.3",
+  "$id": "https://raw.githubusercontent.com/thetanil/osif/main/schema/osif-1.0.4.schema.json",
+  "title": "OSIF document, version 1.0.4",
   "description": "The JSON document stored in the OSIF application block of an Open Sound Instrument Format file. See open_sound_instrument_format_osif_spec_v1.0.md. Rules that JSON Schema cannot express (cross-references, uniqueness, ordering and bounds that depend on other fields) are listed in schema/README.md.",
   "type": "object",
   "required": ["format", "version", "audio", "regions", "instruments"],
@@ -9,7 +9,7 @@
     "format": { "const": "OSIF" },
     "version": {
       "description": "Semantic version of the specification this document follows.",
-      "const": "1.0.3"
+      "const": "1.0.4"
     },
     "audio": { "$ref": "#/$defs/audio" },
     "regions": {

@@ -1,12 +1,12 @@
-# Open Sound Instrument Format (OSIF): specification 1.0.3
+# Open Sound Instrument Format (OSIF): specification 1.0.4
 
 Dec 23, 2026 · Theta Nil
 
 ## 1. Status and scope
 
-This is version 1.0.3 of an open interchange format for sample-based instruments. A file is an ordinary FLAC audio file that also carries one JSON document, and that document describes one or more instruments that play regions of the audio.
+This is version 1.0.4 of an open interchange format for sample-based instruments. A file is an ordinary FLAC audio file that also carries one JSON document, and that document describes one or more instruments that play regions of the audio.
 
-Versions 1.0.1, 1.0.2 and 1.0.3 change no field and no rule of version 1.0.0: a document is valid in all four or in none, apart from the value of `version`, and plays the same. Version 1.0.1 publishes a new JSON Schema whose patterns also compile in regular expression engines without lookahead. Version 1.0.2 changes only the tools and the Go packages released with it. Version 1.0.3 rewrites the text on the core, the features and conformance so that each rule is stated once and exactly (sections 1, 2, 4, 8, 9.8 and 11), and adds the references of section 13. Where this text says version 1.0, it means all four.
+Versions 1.0.1, 1.0.2 and 1.0.4 change no field of version 1.0.0 and no rule for documents: a document is valid in all four or in none, apart from the value of `version`, and plays the same. Version 1.0.1 publishes a new JSON Schema whose patterns also compile in regular expression engines without lookahead. Version 1.0.2 changes only the tools and the Go packages released with it. No version 1.0.3 was released. Version 1.0.4 rewrites the text on the core, the features and conformance so that each rule is stated once and exactly (sections 1, 2, 4, 8, 9.8 and 11), and adds the references of section 13. It also adds one rule for readers: a reader does not check the inside of an instrument that it skips for a feature of a later version (section 4). Where this text says version 1.0, it means all four.
 
 The format is named Open Sound Instrument Format, abbreviated OSIF. This specification also calls it “the format”.
 
@@ -185,7 +185,7 @@ The document is one JSON object holding the audio description, the regions and t
 ```json
 {
   "format": "OSIF",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "audio": { },
   "regions": [ ],
   "instruments": [ ],
@@ -210,7 +210,7 @@ Writers MUST produce valid documents. A reader that finds a document breaking a 
 | --- | --- |
 | The JSON does not parse, `format` is not `OSIF`, the major version is unknown, the integrity check fails, region ids repeat, or the file has more than one `OSIF` block | The reader MUST reject the file. |
 | A region breaks a rule, such as a loop outside the region | The reader MUST reject the file, even when no instrument maps that region. |
-| An instrument breaks a rule, such as overlapping key ranges or an `of` that names no modulator | The reader MUST reject the file. |
+| An instrument breaks a rule, such as overlapping key ranges or an `of` that names no modulator | The reader MUST reject the file, unless it skips the instrument for a feature of a later version (Feature levels, below). |
 | `annotations` or `meta` break a rule | The reader MUST ignore that object. Playback is unaffected. |
 
 - A reader MUST NOT load part of a rejected file, such as the instruments that are themselves valid.
@@ -322,7 +322,10 @@ Reading files that use features:
 - Whether a file is valid does not depend on what the reader implements. A reader checks every rule of this version, including the rules for values of features it does not implement and the rule that `requires` matches the features used. A core player therefore rejects a file whose filter has a `slope` of 18, exactly as a full player does.
 - A reader MUST skip an instrument whose `requires` names a feature the reader does not implement, including a name from a later version that the reader does not know. Skipping is not an error, and the rest of the file loads.
 - A reader cannot work out whether an instrument uses a feature it does not know. It applies the rule that `requires` matches the features used to the four features of this version only.
-- A skipped instrument is still part of the file: it is checked like any other, and an error in it rejects the file (Invalid documents, above).
+- A name in `requires` that begins with `osif.` and that this version does not define is a feature of a later version. The instrument can hold values that only the later version defines, such as a seventh modulator type, and the reader cannot tell those from errors. A reader therefore reads an instrument’s `id` and `requires` before the rest of it. When `requires` names a feature of a later version, the reader MUST skip the instrument and MUST NOT reject the file for anything else in it. Its `id` MUST still be valid and unique.
+- An instrument skipped for any other reason, which is a feature of this version that the reader does not implement or an extension, is checked like any other, and an error in it rejects the file (Invalid documents, above). The reader knows every rule that applies to it, because an extension keeps its data under `extensions`.
+- Regions and the document itself are always checked, whichever instruments are skipped.
+- A reader that rewrites the file SHOULD keep a skipped instrument as it was stored.
 - A reader SHOULD tell its user which instruments it skipped and which features they need.
 - A reader that implements a feature MUST implement all of it, as specified.
 - A player MAY play a skipped instrument without the features it lacks, but only when its user asks, and MUST NOT present the result as the instrument.
@@ -338,6 +341,7 @@ Features are stable:
 
 - The definition of a feature does not change once the version that defines it is released.
 - A later minor version adds no field or value to the core. A new field or value that changes playback MUST belong to a new feature, so that readers of earlier versions skip the instrument instead of ignoring the field.
+- A later minor version adds a new value of an existing field only inside instruments, where a reader of an earlier version does not look once it has skipped the instrument. To regions and to the document itself it adds only new fields, which those readers ignore, because every reader checks every region.
 
 **Annotations**
 
@@ -1021,7 +1025,7 @@ The reference renderer can write these values as test vectors, and other impleme
 
 | Class | Requirements |
 | --- | --- |
-| Reader | Validates the container and the integrity fields, rejects unknown major versions, ignores unknown fields and extensions, checks every rule of sections 3 to 9 whichever features it implements, honours `requires` for extensions and features, handles invalid documents as in section 4, and accepts documents within the size limits of section 4. |
+| Reader | Validates the container and the integrity fields, rejects unknown major versions, ignores unknown fields and extensions, checks every rule of sections 3 to 9 whichever features it implements, honours `requires` for extensions and features, skips an instrument that requires a feature of a later version without checking the rest of it, handles invalid documents as in section 4, and accepts documents within the size limits of section 4. |
 | Core player | A reader that plays every core instrument as sections 5 to 9 specify, and skips every instrument that uses a feature it does not implement. |
 | Full player | A core player that also implements every feature this version defines. It skips an instrument only for an extension, or for a feature of a later version. |
 | Writer | Produces documents that validate against the published JSON Schema and satisfy every MUST in sections 3 to 9, including the features listed in `requires`. |
@@ -1059,9 +1063,11 @@ These were settled for version 1.0 on 22 December 2026, when the proposal was ac
 - [x] Export-only work does not hold up 1.0: XRNI tuning and the checks against the target formats are deferred.
 - [x] Features above the core in the reference renderer: it implements all of them (section 11).
 
-Open since the review for version 1.0.3 on 23 December 2026:
+These were settled on 23 December 2026, in the review for version 1.0.4.
 
-- [ ] Skipped instruments and values from later versions. Section 4 says a later minor version puts each new field or value under a new feature, so that readers of version 1.0 skip the instrument. That works for a new field, which a reader ignores. It does not work for a new value of an existing field, such as a seventh modulator type: a skipped instrument is still checked, so a reader of version 1.0 finds a value it does not know and rejects the whole file. Either readers stop checking the inside of an instrument they skip for a feature they do not know, or minor versions add only fields and never values.
+- [x] The core is defined once, in section 4, as every playback value that belongs to no feature. Its closeness to XI is the reason for the choice and not the definition (sections 1 and 4).
+- [x] The four features are independent and have no order. A player may implement any combination, and states which when it claims conformance (sections 4 and 11).
+- [x] Skipped instruments and values from later versions: a reader does not check the inside of an instrument that requires a feature of a later version, so a later minor version can add a value, such as a new modulator type, without readers of version 1.0 rejecting the file. Regions and the document gain only new fields in a minor version (section 4). Readers of versions 1.0.0 to 1.0.2 check such an instrument and can reject the file.
 
 **To do**
 
@@ -1131,7 +1137,7 @@ This appendix is informative. Each example is a real file in the repository’s 
 ```json
 {
   "format": "OSIF",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "audio": {
     "sampleRate": 44100,
     "channels": 1,
@@ -1249,7 +1255,7 @@ Exported to XI at its reference tempo of 120 BPM, the instrument keeps its two r
 ```json
 {
   "format": "OSIF",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "audio": {
     "sampleRate": 44100,
     "channels": 1,
@@ -1335,7 +1341,7 @@ Exported to XI, `break` fits in one file, since its 9 regions are within the lim
 ```json
 {
   "format": "OSIF",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "audio": {
     "sampleRate": 44100,
     "channels": 1,

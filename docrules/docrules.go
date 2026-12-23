@@ -24,7 +24,7 @@ import (
 )
 
 // Version is the version of the specification this source tree implements.
-const Version = "1.0.3"
+const Version = "1.0.4"
 
 // Problem is one broken rule, located by a JSON Pointer into the document.
 type Problem struct {
@@ -156,6 +156,12 @@ func (c *checker) document(doc map[string]any) {
 				firstInst[id] = i
 			}
 		}
+		if unknownFeature(in) != "" {
+			// A feature of a later version: the reader skips the instrument
+			// and checks only its id and requires (section 4).
+			c.requires(p, in)
+			continue
+		}
 		c.instrument(p, in, regionIDs)
 		if c.declares {
 			c.declaredFeatures(p, in, regionObjs)
@@ -231,6 +237,20 @@ func (c *checker) region(p string, r map[string]any, frames *big.Int, haveFrames
 	}
 }
 
+// requires reports each name in an instrument's requires that the reader does
+// not implement. It is a reader rule, checked only when asked.
+func (c *checker) requires(p string, in map[string]any) {
+	if c.opt.Implements == nil {
+		return
+	}
+	reqs, _ := in["requires"].([]any)
+	for i, rv := range reqs {
+		if k, ok := rv.(string); ok && !c.opt.Implements[k] {
+			c.addf(fmt.Sprintf("%s/requires/%d", p, i), "requires %q, which this reader does not implement", k)
+		}
+	}
+}
+
 func (c *checker) instrument(p string, in map[string]any, regionIDs map[string]bool) {
 	// Keymap: low <= high, no overlaps, regions exist.
 	keymap, _ := in["keymap"].([]any)
@@ -295,15 +315,7 @@ func (c *checker) instrument(p string, in map[string]any, regionIDs map[string]b
 		}
 	}
 
-	// Requires: a reader rule, checked only when asked.
-	if c.opt.Implements != nil {
-		reqs, _ := in["requires"].([]any)
-		for i, rv := range reqs {
-			if k, ok := rv.(string); ok && !c.opt.Implements[k] {
-				c.addf(fmt.Sprintf("%s/requires/%d", p, i), "requires %q, which this reader does not implement", k)
-			}
-		}
-	}
+	c.requires(p, in)
 
 	// Modulators: unique ids, then references.
 	mods, _ := in["modulators"].([]any)

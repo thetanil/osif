@@ -2,7 +2,7 @@
   {"description": "missing format", "base": "minimal.json", "patch": [{"op": "remove", "path": "/format"}]},
   {"description": "wrong format", "base": "minimal.json", "patch": [{"op": "replace", "path": "/format", "value": "osif"}]},
   {"description": "other major version", "base": "minimal.json", "patch": [{"op": "replace", "path": "/version", "value": "2.0.0"}]},
-  {"description": "the draft version under the 1.0.3 schema", "base": "minimal.json", "patch": [{"op": "replace", "path": "/version", "value": "0.1.0"}]},
+  {"description": "the draft version under the 1.0.4 schema", "base": "minimal.json", "patch": [{"op": "replace", "path": "/version", "value": "0.1.0"}]},
   {"description": "unknown top-level field", "base": "minimal.json", "patch": [{"op": "add", "path": "/foo", "value": 1}]},
   {"description": "missing regions", "base": "minimal.json", "patch": [{"op": "remove", "path": "/regions"}]},
   {"description": "three channels", "base": "minimal.json", "patch": [{"op": "replace", "path": "/audio/channels", "value": 3}]},

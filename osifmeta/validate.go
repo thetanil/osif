@@ -69,7 +69,15 @@ func validate(doc *Document, si *docrules.StreamInfo) error {
 		v.region(fmt.Sprintf("/regions/%d", i), &doc.Regions[i])
 	}
 	for i := range doc.Instruments {
-		v.instrument(fmt.Sprintf("/instruments/%d", i), &doc.Instruments[i])
+		in := &doc.Instruments[i]
+		p := fmt.Sprintf("/instruments/%d", i)
+		if in.UnknownFeature() != "" {
+			// Skipped for a feature of a later version: only its id is
+			// checked (section 4).
+			v.id(p+"/id", in.ID)
+			continue
+		}
+		v.instrument(p, in)
 	}
 	raw, err := json.Marshal(doc)
 	if err != nil {
@@ -312,12 +320,16 @@ var ErrSkipped = errors.New("instrument requires an extension or feature this re
 // Instrument finds an instrument by id. It honours requires: an instrument
 // listing an extension key not in supported is skipped. This package is a full
 // player, so every feature of this version counts as implemented, and only a
-// feature name from a later version makes it skip the instrument.
+// feature name from a later version makes it skip the instrument, whatever
+// supported holds.
 func (d *Document) Instrument(id string, supported map[string]bool) (*Instrument, error) {
 	for i := range d.Instruments {
 		in := &d.Instruments[i]
 		if in.ID != id {
 			continue
+		}
+		if k := in.UnknownFeature(); k != "" {
+			return nil, fmt.Errorf("%w: %s", ErrSkipped, k)
 		}
 		for _, k := range in.Requires {
 			if docrules.IsFeature(k) {
