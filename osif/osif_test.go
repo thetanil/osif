@@ -121,7 +121,13 @@ func TestShortLastBlock(t *testing.T) {
 	for _, n := range lengths {
 		left, right := sine(n, 44100, 440, 0.5), sine(n, 44100, 220, 0.25)
 		for _, samples := range [][][]int32{{left}, {left, right}} {
-			f, err := Read(bytes.NewReader(build(t, samples, doc, nil)))
+			data := build(t, samples, doc, nil)
+			// The last block does not count, so both sizes are the same.
+			// libFLAC cannot seek in the stream otherwise.
+			if lo, hi := binary.BigEndian.Uint16(data[8:]), binary.BigEndian.Uint16(data[10:]); lo != 4096 || hi != 4096 {
+				t.Errorf("%d frames: STREAMINFO block sizes %d to %d", n, lo, hi)
+			}
+			f, err := Read(bytes.NewReader(data))
 			if err != nil {
 				t.Errorf("%d frames, %d channels: %v", n, len(samples), err)
 				continue
