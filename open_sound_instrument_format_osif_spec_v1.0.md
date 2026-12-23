@@ -1024,6 +1024,10 @@ These needed no decision, only text, and were written on 20 December 2026.
 - [ ] Wavetable scanning and granular playback, as a separate optional specification. It needs a modulation target that moves the loop through the audio.
 - [ ] Partial loading: let a reader skip only the regions and instruments that break a rule and load the rest of the file, instead of rejecting it whole (section 4).
 - [ ] Doppler panning: pan movement combined with the pitch shift of a moving sound source.
+- [ ] Source WAV data: support the extra WAV and AIFF chunks that the official `flac` tool stores in a FLAC file with `--keep-foreign-metadata`, and restores exactly when it decodes with the same option. The data wanted is loops, cue points, and ACID tempo and key. Three parts are planned:
+  - Container: read those chunks from the APPLICATION blocks where `flac` puts them. `osif-pack` already keeps the blocks of a FLAC file, but packing directly from a WAV file drops its chunks and would have to store them the same way. Section 3 tells readers to ignore all other metadata blocks, so its wording needs an exception for this.
+  - Command: a mode of `osif-render`, or a new extract command, that decodes the audio to a plain WAV file with the chunks restored, and verifies that the audio matches its MD5 signature and that the loop, cue, tempo and key data is there. It must not need the `flac` tool.
+  - Document: the same data as source WAV data in the document’s `annotations` (section 4), under a reserved `osif.` key still to be named. Like every annotation it has no feature level and never changes playback: the loops a player uses stay in `regions`, and the tempo in `referenceTempo`.
 
 **Deferred: to verify against the target formats**
 
