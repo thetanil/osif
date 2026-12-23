@@ -1,4 +1,4 @@
-package osif
+package osifmeta
 
 import (
 	"encoding/json"
@@ -48,7 +48,7 @@ func (v *validator) addf(path, format string, args ...any) {
 
 // Validate checks the MUST rules of sections 4 to 9 that a renderer depends on.
 // Any problem rejects the whole document. It does not compare the audio object
-// with STREAMINFO, which needs the file (Read does that).
+// with STREAMINFO, which needs the file (ReadInfo does that).
 //
 // The checks come in two parts. The rules that compare values across objects
 // or within arrays (unique ids, references, bounds, keymap overlaps, point

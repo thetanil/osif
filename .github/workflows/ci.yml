@@ -95,6 +95,37 @@ jobs:
           name: core-demos
           path: ${{ runner.temp }}/demos/
 
+  ffmpeg:
+    name: Slices in ffmpeg files
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      # Ubuntu's package is years behind, so use the newest release branch
+      # among the builds that ffmpeg.org links to.
+      - name: Install the latest ffmpeg release
+        run: |
+          mkdir "$RUNNER_TEMP/ffmpeg"
+          cd "$RUNNER_TEMP/ffmpeg"
+          url=https://github.com/BtbN/FFmpeg-Builds/releases/download/latest
+          curl -fsSL --retry 5 --retry-all-errors -O "$url/checksums.sha256"
+          file=$(grep -oE 'ffmpeg-n[0-9.]+-latest-linux64-gpl-[0-9.]+\.tar\.xz$' checksums.sha256 | sort -V | tail -n 1)
+          curl -fsSL --retry 5 --retry-all-errors -O "$url/$file"
+          grep -F "  $file" checksums.sha256 | sha256sum -c -
+          tar -xJf "$file" --strip-components=1
+          bin/ffmpeg -version
+
+      - name: Add slices to a file ffmpeg encoded
+        run: |
+          go build -o "$RUNNER_TEMP/" ./cmd/osif-pack ./cmd/osif-validate
+          python3 .github/scripts/check_ffmpeg.py "$RUNNER_TEMP/ffmpeg/bin/ffmpeg" \
+            "$RUNNER_TEMP/ffmpeg/bin/ffprobe" "$RUNNER_TEMP/osif-pack" \
+            "$RUNNER_TEMP/osif-validate"
+
   schema:
     name: Schema checks
     runs-on: ubuntu-latest
@@ -112,4 +143,4 @@ jobs:
         run: python schema/tests/run.py
 
       - name: Validate documents embedded in the examples
-        run: python .github/scripts/check_examples.py schema/osif-1.0.1.schema.json examples/*/*.osif.flac
+        run: python .github/scripts/check_examples.py schema/osif-1.0.2.schema.json examples/*/*.osif.flac

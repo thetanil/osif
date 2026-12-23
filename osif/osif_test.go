@@ -10,6 +10,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/thetanil/osif/internal/flacfile"
 )
 
 func sine(n int, rate, hz float64, amp float64) []int32 {
@@ -121,7 +123,13 @@ func TestShortLastBlock(t *testing.T) {
 	for _, n := range lengths {
 		left, right := sine(n, 44100, 440, 0.5), sine(n, 44100, 220, 0.25)
 		for _, samples := range [][][]int32{{left}, {left, right}} {
-			f, err := Read(bytes.NewReader(build(t, samples, doc, nil)))
+			data := build(t, samples, doc, nil)
+			// The last block does not count, so both sizes are the same.
+			// libFLAC cannot seek in the stream otherwise.
+			if lo, hi := binary.BigEndian.Uint16(data[8:]), binary.BigEndian.Uint16(data[10:]); lo != 4096 || hi != 4096 {
+				t.Errorf("%d frames: STREAMINFO block sizes %d to %d", n, lo, hi)
+			}
+			f, err := Read(bytes.NewReader(data))
 			if err != nil {
 				t.Errorf("%d frames, %d channels: %v", n, len(samples), err)
 				continue
@@ -143,7 +151,7 @@ func TestReadInfo(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, audio, err := splitFLAC(data)
+	_, audio, err := flacfile.Split(data)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -320,21 +328,21 @@ func TestValidateDocument(t *testing.T) {
 func TestExactlyOneOSIFBlock(t *testing.T) {
 	data := build(t, [][]int32{sine(100, 44100, 440, 0.5)}, testDoc, nil)
 	// Add a second OSIF block after STREAMINFO by hand.
-	blocks, audio, err := splitFLAC(data)
+	blocks, audio, err := flacfile.Split(data)
 	if err != nil {
 		t.Fatal(err)
 	}
 	var buf bytes.Buffer
 	buf.WriteString("fLaC")
-	all := append([]rawBlock{blocks[0], blocks[1]}, blocks[1:]...)
+	all := append([]flacfile.Block{blocks[0], blocks[1]}, blocks[1:]...)
 	for i, b := range all {
-		hdr := b.typ
+		hdr := b.Type
 		if i == len(all)-1 {
 			hdr |= 0x80
 		}
-		n := len(b.data)
+		n := len(b.Data)
 		buf.Write([]byte{hdr, byte(n >> 16), byte(n >> 8), byte(n)})
-		buf.Write(b.data)
+		buf.Write(b.Data)
 	}
 	buf.Write(audio)
 	if _, err := Read(&buf); err == nil || !strings.Contains(err.Error(), "exactly one") {

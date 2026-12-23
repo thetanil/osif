@@ -50,11 +50,11 @@ func TestRejects(t *testing.T) {
 	}
 	flacPath := write("mismatch.osif.flac", mismatched)
 	// A bare JSON document with a duplicate region id.
-	jsonPath := write("dup.json", []byte(`{"format":"OSIF","version":"1.0.1",
+	jsonPath := write("dup.json", []byte(`{"format":"OSIF","version":"1.0.2",
 		"audio":{"sampleRate":44100,"channels":1,"bitsPerSample":16,"frames":10,"md5":"9e107d9d372bb6826bd81d3542a419d6"},
 		"regions":[{"id":"a","start":0,"end":1},{"id":"a","start":0,"end":1}],"instruments":[]}`))
 	// A document only the schema rejects: a misspelt field and an all-zero md5.
-	shapePath := write("shape.json", []byte(`{"format":"OSIF","version":"1.0.1",
+	shapePath := write("shape.json", []byte(`{"format":"OSIF","version":"1.0.2",
 		"audio":{"sampleRate":44100,"channels":1,"bitsPerSample":16,"frames":10,"md5":"00000000000000000000000000000000"},
 		"regions":[{"id":"a","start":0,"end":1,"gian":1}],"instruments":[]}`))
 
@@ -92,7 +92,7 @@ func TestPrintSchema(t *testing.T) {
 		args []string
 		file string
 	}{
-		{[]string{"-schema"}, "osif-1.0.1.schema.json"},
+		{[]string{"-schema"}, "osif-1.0.2.schema.json"},
 		{[]string{"-schema", "1.0.0"}, "osif-1.0.0.schema.json"},
 	} {
 		want, err := os.ReadFile(filepath.Join("../../schema", tc.file))
@@ -104,7 +104,7 @@ func TestPrintSchema(t *testing.T) {
 			t.Errorf("%v: exit %d, %d bytes, want %s unchanged\n%s", tc.args, code, out.Len(), tc.file, errOut.String())
 		}
 	}
-	for _, args := range [][]string{{"-schema", "9.9.9"}, {"-schema", "1.0.0", "1.0.1"}} {
+	for _, args := range [][]string{{"-schema", "9.9.9"}, {"-schema", "1.0.0", "1.0.2"}} {
 		var out, errOut bytes.Buffer
 		if code := run(args, &out, &errOut); code != 2 || out.Len() > 0 || errOut.Len() == 0 {
 			t.Errorf("%v: want exit 2 and only an error, got %d, %q", args, code, out.String())

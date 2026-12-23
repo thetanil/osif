@@ -1,8 +1,10 @@
-// Package osif reads Open Sound Instrument Format files: a native FLAC stream
-// carrying one JSON document in an APPLICATION metadata block with ID "OSIF".
-// It implements the reader conformance class of section 11 of the draft
-// specification.
-package osif
+// Package osifmeta holds the parts of OSIF that need no FLAC codec: the document
+// model and its validation, reading a file's header, and writing a document
+// into a FLAC stream that is already encoded. Importing it does not build a
+// codec into the program.
+//
+// Package osif builds on it to decode and encode audio.
+package osifmeta
 
 import (
 	"bytes"

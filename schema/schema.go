@@ -26,13 +26,13 @@ import (
 
 // Latest is the version of the specification this source tree implements, and
 // the version of the newest embedded schema.
-const Latest = "1.0.1"
+const Latest = docrules.Version
 
 //go:embed osif-*.schema.json
 var files embed.FS
 
 // versions lists the embedded schemas, oldest first.
-var versions = []string{"0.1.0", "1.0.0", Latest}
+var versions = []string{"0.1.0", "1.0.0", "1.0.1", Latest}
 
 // Versions returns the versions that have an embedded schema, oldest first.
 func Versions() []string { return slices.Clone(versions) }

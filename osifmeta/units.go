@@ -1,4 +1,4 @@
-package osif
+package osifmeta
 
 import (
 	"encoding/json"

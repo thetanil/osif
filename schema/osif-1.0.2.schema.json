@@ -1,0 +1,664 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/thetanil/osif/main/schema/osif-1.0.2.schema.json",
+  "title": "OSIF document, version 1.0.2",
+  "description": "The JSON document stored in the OSIF application block of an Open Sound Instrument Format file. See open_sound_instrument_format_osif_spec_v1.0.md. Rules that JSON Schema cannot express (cross-references, uniqueness, ordering and bounds that depend on other fields) are listed in schema/README.md.",
+  "type": "object",
+  "required": ["format", "version", "audio", "regions", "instruments"],
+  "properties": {
+    "format": { "const": "OSIF" },
+    "version": {
+      "description": "Semantic version of the specification this document follows.",
+      "const": "1.0.2"
+    },
+    "audio": { "$ref": "#/$defs/audio" },
+    "regions": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/region" }
+    },
+    "instruments": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/instrument" }
+    },
+    "annotations": { "$ref": "#/$defs/annotations" },
+    "meta": { "$ref": "#/$defs/meta" },
+    "extensions": { "$ref": "#/$defs/extensions" }
+  },
+  "additionalProperties": false,
+
+  "$defs": {
+    "id": {
+      "description": "1 to 64 characters from A-Z a-z 0-9 _ -, unique among objects of its kind (section 4).",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,64}$"
+    },
+    "name": {
+      "description": "Free UTF-8 text.",
+      "type": "string"
+    },
+    "shortName": {
+      "description": "Printable ASCII, at most 12 characters.",
+      "type": "string",
+      "pattern": "^[\\x20-\\x7E]{1,12}$"
+    },
+    "feature": {
+      "description": "A feature of this specification above the core (section 4, Feature levels).",
+      "enum": ["osif.filter", "osif.modulation", "osif.polyphony", "osif.sustainLoop"]
+    },
+    "extensionKey": {
+      "description": "An extension key: a reverse-domain name that does not begin with osif., which is reserved for features.",
+      "allOf": [
+        { "$ref": "#/$defs/reverseDomainName" },
+        { "not": { "pattern": "^osif\\." } }
+      ]
+    },
+    "coreEnvelope": {
+      "description": "A points, ahd or adsr modulator on volume or pan: core (section 9.8).",
+      "properties": {
+        "type": { "enum": ["points", "ahd", "adsr"] },
+        "target": { "enum": ["volume", "pan"] }
+      },
+      "required": ["type", "target"]
+    },
+    "coreVibrato": {
+      "description": "An lfo on pitch that XI's auto-vibrato stores: core once per instrument (section 9.8).",
+      "properties": {
+        "type": { "const": "lfo" },
+        "target": { "const": "pitch" },
+        "shape": { "enum": ["sine", "square", "rampUp", "rampDown"] },
+        "trigger": { "const": "retrigger" },
+        "phase": { "const": 0 }
+      },
+      "required": ["type", "target", "shape"]
+    },
+    "filterTarget": {
+      "properties": { "target": { "enum": ["cutoff", "resonance"] } },
+      "required": ["target"]
+    },
+    "reverseDomainName": {
+      "description": "A reverse-domain name, such as org.example.granular.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9-]+(\\.[A-Za-z0-9_-]+)+$"
+    },
+    "key": {
+      "description": "A MIDI key number.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 127
+    },
+    "frame": {
+      "description": "A position in the audio, in frames.",
+      "type": "integer",
+      "minimum": 0
+    },
+    "positiveFrequency": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "unipolar": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "bipolar": {
+      "type": "number",
+      "minimum": -1,
+      "maximum": 1
+    },
+
+    "beatsFraction": {
+      "description": "A fraction of beats as [numerator, denominator]. One beat is one quarter note.",
+      "type": "array",
+      "prefixItems": [
+        { "type": "integer", "minimum": 0 },
+        { "type": "integer", "minimum": 1 }
+      ],
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "timeValue": {
+      "description": "A duration, in seconds or in beats (section 4).",
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["seconds"],
+          "properties": { "seconds": { "type": "number", "minimum": 0 } },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["beats"],
+          "properties": { "beats": { "$ref": "#/$defs/beatsFraction" } },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "rateValue": {
+      "description": "A rate, in hertz or as the length of one cycle in beats (section 4).",
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["hz"],
+          "properties": { "hz": { "$ref": "#/$defs/positiveFrequency" } },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["beats"],
+          "properties": {
+            "beats": {
+              "$ref": "#/$defs/beatsFraction",
+              "prefixItems": [{ "minimum": 1 }],
+              "description": "Cycle length; the numerator must be positive."
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "frequency": {
+      "type": "object",
+      "required": ["hz"],
+      "properties": { "hz": { "$ref": "#/$defs/positiveFrequency" } },
+      "additionalProperties": false
+    },
+    "range": {
+      "description": "A range as [low, high].",
+      "type": "array",
+      "prefixItems": [{ "type": "number" }, { "type": "number" }],
+      "minItems": 2,
+      "maxItems": 2
+    },
+
+    "audio": {
+      "description": "Expected audio properties, compared with STREAMINFO by readers (section 3).",
+      "type": "object",
+      "required": ["sampleRate", "channels", "bitsPerSample", "frames", "md5"],
+      "properties": {
+        "sampleRate": { "type": "integer", "minimum": 1, "maximum": 1048575 },
+        "channels": { "enum": [1, 2] },
+        "bitsPerSample": { "enum": [8, 16, 24] },
+        "frames": { "type": "integer", "minimum": 1, "maximum": 68719476735 },
+        "md5": {
+          "description": "The non-zero STREAMINFO MD5 signature of the decoded audio, as 32 hexadecimal digits.",
+          "type": "string",
+          "pattern": "^[0-9a-fA-F]{32}$",
+          "not": { "pattern": "^0{32}$" }
+        }
+      },
+      "additionalProperties": false
+    },
+
+    "annotations": {
+      "description": "Descriptive data that never affects playback, keyed by scheme (section 4). Keys beginning with osif. are reserved; 1.0 defines only osif.loudness.",
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/reverseDomainName",
+        "if": { "pattern": "^osif\\." },
+        "then": { "enum": ["osif.loudness"] }
+      },
+      "properties": {
+        "osif.loudness": { "$ref": "#/$defs/loudnessAnnotation" }
+      },
+      "additionalProperties": { "type": "object" }
+    },
+    "loudnessAnnotation": {
+      "description": "Loudness of the stored audio (section 5).",
+      "type": "object",
+      "properties": {
+        "lufs": { "type": "number" },
+        "peak": { "$ref": "#/$defs/unipolar" },
+        "version": { "type": "string" },
+        "generator": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "extensions": {
+      "description": "Data defined outside this specification, keyed by reverse-domain name (section 4).",
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/reverseDomainName" }
+    },
+    "meta": {
+      "description": "Describes the library as a whole. Every field is optional and none affects playback (section 4).",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "author": { "type": "string" },
+        "license": {
+          "description": "An SPDX license expression, such as CC-BY-4.0, or LicenseRef- followed by a name. The expression grammar is not checked here.",
+          "type": "string",
+          "minLength": 1
+        },
+        "copyright": { "type": "string" },
+        "url": { "type": "string", "format": "uri" },
+        "description": { "type": "string" },
+        "tags": {
+          "type": "array",
+          "items": {
+            "description": "A keyword of 1 to 32 lowercase characters. Only ASCII capitals are rejected here.",
+            "type": "string",
+            "pattern": "^[^A-Z]{1,32}$"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+
+    "loop": {
+      "description": "Frame offsets relative to the region's start (section 5).",
+      "type": "object",
+      "required": ["start", "end"],
+      "properties": {
+        "start": { "$ref": "#/$defs/frame" },
+        "end": { "type": "integer", "minimum": 1 },
+        "mode": { "enum": ["forward", "pingpong"], "default": "forward" }
+      },
+      "additionalProperties": false
+    },
+    "root": {
+      "description": "The pitch the audio sounds at when played unchanged.",
+      "oneOf": [
+        { "$ref": "#/$defs/frequency" },
+        {
+          "type": "object",
+          "required": ["key"],
+          "properties": {
+            "key": { "$ref": "#/$defs/key" },
+            "cents": { "type": "number", "default": 0 }
+          },
+          "additionalProperties": false
+        }
+      ],
+      "default": { "key": 60, "cents": 0 }
+    },
+    "region": {
+      "description": "A range of frames with optional loops and a root pitch (section 5).",
+      "type": "object",
+      "required": ["id", "start", "end"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "name": { "$ref": "#/$defs/name" },
+        "start": { "$ref": "#/$defs/frame" },
+        "end": { "type": "integer", "minimum": 1 },
+        "gain": { "type": "number", "minimum": 0, "default": 1 },
+        "pan": { "$ref": "#/$defs/bipolar", "default": 0 },
+        "pitched": { "type": "boolean", "default": true },
+        "oneShot": { "type": "boolean", "default": false },
+        "reverse": { "type": "boolean", "default": false },
+        "root": { "$ref": "#/$defs/root" },
+        "loop": { "$ref": "#/$defs/loop" },
+        "sustainLoop": { "$ref": "#/$defs/loop" },
+        "annotations": { "$ref": "#/$defs/annotations" },
+        "extensions": { "$ref": "#/$defs/extensions" }
+      },
+      "additionalProperties": false,
+      "if": {
+        "required": ["oneShot"],
+        "properties": { "oneShot": { "const": true } }
+      },
+      "then": {
+        "not": { "required": ["sustainLoop"] }
+      }
+    },
+
+    "keymapEntry": {
+      "type": "object",
+      "required": ["keys", "region"],
+      "properties": {
+        "keys": {
+          "description": "Inclusive key range [low, high], low <= high.",
+          "type": "array",
+          "prefixItems": [{ "$ref": "#/$defs/key" }, { "$ref": "#/$defs/key" }],
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "region": { "$ref": "#/$defs/id" }
+      },
+      "additionalProperties": false
+    },
+    "tuning": {
+      "description": "Advisory key frequencies (section 6).",
+      "type": "object",
+      "properties": {
+        "referenceHz": { "$ref": "#/$defs/positiveFrequency", "default": 440 },
+        "frequencies": {
+          "type": "array",
+          "maxItems": 128,
+          "items": {
+            "type": "object",
+            "required": ["key", "hz"],
+            "properties": {
+              "key": { "$ref": "#/$defs/key" },
+              "hz": { "$ref": "#/$defs/positiveFrequency" }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "voice": {
+      "description": "Voice behaviour (section 7).",
+      "type": "object",
+      "properties": {
+        "maxVoices": { "type": "integer", "minimum": 0, "default": 1 },
+        "fadeout": { "$ref": "#/$defs/timeValue" },
+        "velocityAmount": { "$ref": "#/$defs/unipolar", "default": 1 }
+      },
+      "additionalProperties": false
+    },
+    "filter": {
+      "description": "Per-voice filter (section 8).",
+      "type": "object",
+      "properties": {
+        "mode": {
+          "enum": ["off", "lowpass", "highpass", "bandpass", "notch"],
+          "default": "off"
+        },
+        "cutoff": { "$ref": "#/$defs/frequency" },
+        "resonance": { "$ref": "#/$defs/unipolar", "default": 0 },
+        "slope": { "enum": [12, 24], "default": 12 }
+      },
+      "additionalProperties": false,
+      "if": {
+        "required": ["mode"],
+        "properties": { "mode": { "not": { "const": "off" } } }
+      },
+      "then": { "required": ["cutoff"] }
+    },
+    "instrument": {
+      "description": "A keymap plus playback settings, a filter and modulators (section 6).",
+      "type": "object",
+      "required": ["id", "keymap"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "name": { "$ref": "#/$defs/name" },
+        "shortName": { "$ref": "#/$defs/shortName" },
+        "volume": { "$ref": "#/$defs/unipolar", "default": 1 },
+        "pan": { "$ref": "#/$defs/bipolar", "default": 0 },
+        "keymap": {
+          "type": "array",
+          "maxItems": 128,
+          "items": { "$ref": "#/$defs/keymapEntry" }
+        },
+        "tuning": { "$ref": "#/$defs/tuning" },
+        "voice": { "$ref": "#/$defs/voice" },
+        "filter": { "$ref": "#/$defs/filter" },
+        "modulators": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/modulator" }
+        },
+        "seed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295,
+          "default": 0
+        },
+        "referenceTempo": {
+          "type": "object",
+          "required": ["bpm"],
+          "properties": { "bpm": { "type": "number", "exclusiveMinimum": 0 } },
+          "additionalProperties": false
+        },
+        "requires": {
+          "description": "Extension keys and features a reader must implement to use this instrument (section 4).",
+          "type": "array",
+          "items": {
+            "anyOf": [
+              { "$ref": "#/$defs/feature" },
+              { "$ref": "#/$defs/extensionKey" }
+            ]
+          },
+          "uniqueItems": true
+        },
+        "annotations": { "$ref": "#/$defs/annotations" },
+        "extensions": { "$ref": "#/$defs/extensions" }
+      },
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "description": "A filter with a mode other than off needs osif.filter.",
+          "if": {
+            "required": ["filter"],
+            "properties": { "filter": { "required": ["mode"], "properties": { "mode": { "not": { "const": "off" } } } } }
+          },
+          "then": { "$ref": "#/$defs/requiresFilter" }
+        },
+        {
+          "description": "A modulator on cutoff or resonance needs osif.filter.",
+          "if": {
+            "required": ["modulators"],
+            "properties": { "modulators": { "contains": { "$ref": "#/$defs/filterTarget" } } }
+          },
+          "then": { "$ref": "#/$defs/requiresFilter" }
+        },
+        {
+          "description": "A voice limit other than 1 needs osif.polyphony.",
+          "if": {
+            "required": ["voice"],
+            "properties": { "voice": { "required": ["maxVoices"], "properties": { "maxVoices": { "not": { "const": 1 } } } } }
+          },
+          "then": {
+            "required": ["requires"],
+            "properties": { "requires": { "contains": { "const": "osif.polyphony" } } }
+          }
+        },
+        {
+          "description": "A modulator that is neither core nor on a filter target needs osif.modulation, and so does a second core vibrato.",
+          "if": {
+            "required": ["modulators"],
+            "properties": {
+              "modulators": {
+                "anyOf": [
+                  {
+                    "contains": {
+                      "not": {
+                        "anyOf": [
+                          { "$ref": "#/$defs/coreEnvelope" },
+                          { "$ref": "#/$defs/coreVibrato" },
+                          { "$ref": "#/$defs/filterTarget" }
+                        ]
+                      }
+                    }
+                  },
+                  { "contains": { "$ref": "#/$defs/coreVibrato" }, "minContains": 2 }
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": ["requires"],
+            "properties": { "requires": { "contains": { "const": "osif.modulation" } } }
+          }
+        }
+      ]
+    },
+    "requiresFilter": {
+      "required": ["requires"],
+      "properties": { "requires": { "contains": { "const": "osif.filter" } } }
+    },
+
+    "modulator": {
+      "description": "A control source driving one target (section 9).",
+      "type": "object",
+      "required": ["id", "type", "target", "amount"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "type": { "enum": ["points", "ahd", "adsr", "lfo", "tracking", "random"] },
+        "target": {
+          "enum": ["volume", "pan", "pitch", "cutoff", "resonance", "mod.amount", "mod.rate"]
+        },
+        "amount": { "type": "number" },
+        "of": { "$ref": "#/$defs/id" },
+        "extensions": { "$ref": "#/$defs/extensions" }
+      },
+      "allOf": [
+        {
+          "$comment": "of is required for mod.* targets and not allowed otherwise.",
+          "if": { "properties": { "target": { "enum": ["mod.amount", "mod.rate"] } } },
+          "then": { "required": ["of"] },
+          "else": { "not": { "required": ["of"] } }
+        },
+        {
+          "$comment": "Unit and range of amount (section 9.2).",
+          "if": { "properties": { "target": { "enum": ["volume", "mod.amount"] } } },
+          "then": { "properties": { "amount": { "minimum": 0, "maximum": 1 } } }
+        },
+        {
+          "if": { "properties": { "target": { "const": "mod.rate" } } },
+          "then": { "properties": { "amount": { "exclusiveMinimum": 0 } } }
+        },
+        {
+          "$comment": "Values and out ranges must lie within the range of v for the target. Wrapped in not/not so that these checks do not mark points or out as evaluated for modulator types that do not allow them.",
+          "if": {
+            "properties": {
+              "target": { "enum": ["volume", "cutoff", "resonance", "mod.amount", "mod.rate"] }
+            }
+          },
+          "then": { "not": { "not": {
+            "properties": {
+              "points": { "items": { "properties": { "value": { "$ref": "#/$defs/unipolar" } } } },
+              "out": { "prefixItems": [{ "$ref": "#/$defs/unipolar" }, { "$ref": "#/$defs/unipolar" }] }
+            }
+          } } },
+          "else": { "not": { "not": {
+            "properties": {
+              "points": { "items": { "properties": { "value": { "$ref": "#/$defs/bipolar" } } } },
+              "out": { "prefixItems": [{ "$ref": "#/$defs/bipolar" }, { "$ref": "#/$defs/bipolar" }] }
+            }
+          } } }
+        },
+        {
+          "if": { "properties": { "type": { "const": "points" } } },
+          "then": { "$ref": "#/$defs/pointsFields" }
+        },
+        {
+          "if": { "properties": { "type": { "const": "ahd" } } },
+          "then": { "$ref": "#/$defs/ahdFields" }
+        },
+        {
+          "if": { "properties": { "type": { "const": "adsr" } } },
+          "then": { "$ref": "#/$defs/adsrFields" }
+        },
+        {
+          "if": { "properties": { "type": { "const": "lfo" } } },
+          "then": { "$ref": "#/$defs/lfoFields" }
+        },
+        {
+          "if": { "properties": { "type": { "const": "tracking" } } },
+          "then": { "$ref": "#/$defs/trackingFields" }
+        },
+        {
+          "if": { "properties": { "type": { "const": "random" } } },
+          "then": { "$ref": "#/$defs/randomFields" }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+
+    "envelopeIndexPair": {
+      "type": "array",
+      "prefixItems": [
+        { "type": "integer", "minimum": 0 },
+        { "type": "integer", "minimum": 0 }
+      ],
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "envelopePoint": {
+      "type": "object",
+      "required": ["time", "value"],
+      "properties": {
+        "time": { "$ref": "#/$defs/timeValue" },
+        "value": { "type": "number" }
+      },
+      "additionalProperties": false
+    },
+    "pointsFields": {
+      "description": "A point envelope (section 9.3).",
+      "required": ["points"],
+      "properties": {
+        "points": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/envelopePoint" },
+          "prefixItems": [
+            {
+              "description": "The first point's time is zero.",
+              "properties": {
+                "time": {
+                  "anyOf": [
+                    { "properties": { "seconds": { "const": 0 } }, "required": ["seconds"] },
+                    { "properties": { "beats": { "prefixItems": [{ "const": 0 }] } }, "required": ["beats"] }
+                  ]
+                }
+              }
+            }
+          ],
+          "anyOf": [
+            {
+              "description": "All times in seconds.",
+              "items": { "properties": { "time": { "required": ["seconds"] } } }
+            },
+            {
+              "description": "All times in beats.",
+              "items": { "properties": { "time": { "required": ["beats"] } } }
+            }
+          ]
+        },
+        "sustain": {
+          "description": "A point index to hold at, or a pair [i, j] to loop between, until note-off.",
+          "oneOf": [
+            { "type": "integer", "minimum": 0 },
+            { "$ref": "#/$defs/envelopeIndexPair" }
+          ]
+        },
+        "loop": {
+          "description": "A pair [i, j], i < j, looped indefinitely.",
+          "$ref": "#/$defs/envelopeIndexPair"
+        }
+      }
+    },
+    "ahdFields": {
+      "required": ["attack", "hold", "decay"],
+      "properties": {
+        "attack": { "$ref": "#/$defs/timeValue" },
+        "hold": { "$ref": "#/$defs/timeValue" },
+        "decay": { "$ref": "#/$defs/timeValue" }
+      }
+    },
+    "adsrFields": {
+      "required": ["attack", "decay", "sustain", "release"],
+      "properties": {
+        "attack": { "$ref": "#/$defs/timeValue" },
+        "decay": { "$ref": "#/$defs/timeValue" },
+        "sustain": { "$ref": "#/$defs/unipolar" },
+        "release": { "$ref": "#/$defs/timeValue" }
+      }
+    },
+    "lfoFields": {
+      "required": ["shape", "rate"],
+      "properties": {
+        "shape": { "enum": ["sine", "triangle", "square", "rampUp", "rampDown", "random"] },
+        "rate": { "$ref": "#/$defs/rateValue" },
+        "phase": { "$ref": "#/$defs/unipolar", "default": 0 },
+        "trigger": { "enum": ["free", "retrigger", "once"], "default": "retrigger" },
+        "fadeIn": { "$ref": "#/$defs/timeValue" }
+      }
+    },
+    "trackingFields": {
+      "required": ["source", "in", "out"],
+      "properties": {
+        "source": { "enum": ["note", "velocity"] },
+        "in": { "$ref": "#/$defs/range" },
+        "out": { "$ref": "#/$defs/range" }
+      }
+    },
+    "randomFields": {
+      "required": ["out"],
+      "properties": {
+        "out": { "$ref": "#/$defs/range" }
+      }
+    }
+  }
+}
