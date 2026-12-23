@@ -12,7 +12,9 @@ import (
 )
 
 // EncodePCM encodes integer PCM, one slice per channel, as a FLAC stream with
-// total sample count and MD5 signature set.
+// total sample count and MD5 signature set. It compresses the audio with FLAC's
+// fixed predictors only, so other encoders, such as libFLAC, usually make
+// smaller files.
 func EncodePCM(samples [][]int32, sampleRate uint32, bitsPerSample int) ([]byte, error) {
 	nch := len(samples)
 	if nch < 1 || nch > 2 {
