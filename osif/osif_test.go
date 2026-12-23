@@ -413,6 +413,11 @@ func TestValidateRenderedFields(t *testing.T) {
 		}, ""},
 		{func(in *Instrument) { in.Filter = []byte(`{"mode":"off"}`) }, ""},
 		{func(in *Instrument) { in.Filter = []byte(`{"mode":"lowpass"}`) }, "/filter/cutoff"},
+		// A filter that is off has no effect, and its fields must still be valid.
+		{func(in *Instrument) { in.Filter = []byte(`{"mode":"off","cutoff":{"hz":800},"slope":24}`) }, ""},
+		{func(in *Instrument) { in.Filter = []byte(`{"mode":"off","slope":18}`) }, "/filter/slope"},
+		{func(in *Instrument) { in.Filter = []byte(`{"resonance":2}`) }, "/filter/resonance"},
+		{func(in *Instrument) { in.Filter = []byte(`{"mode":"off","cutoff":{"hz":0}}`) }, "/filter/cutoff"},
 		{func(in *Instrument) { in.Filter = []byte(`{"mode":"comb","cutoff":{"hz":800}}`) }, "/filter/mode"},
 		{func(in *Instrument) { in.Filter = []byte(`{"mode":"notch","cutoff":{"hz":800},"slope":18}`) }, "/filter/slope"},
 		{func(in *Instrument) { in.Filter = []byte(`{"mode":"notch","cutoff":{"hz":800},"resonance":2}`) }, "/filter/resonance"},
@@ -437,6 +442,71 @@ func TestValidateRenderedFields(t *testing.T) {
 			t.Errorf("want valid, got %v", err)
 		case c.want != "" && (err == nil || !strings.Contains(err.Error(), "/instruments/0"+c.want)):
 			t.Errorf("want an error at %s, got %v", c.want, err)
+		}
+	}
+}
+
+// TestSkipsLaterFeatureUnchecked reads a document from a later minor version.
+// One instrument requires a feature this version does not define and holds
+// values it does not define either. The reader skips that instrument without
+// checking it, loads the rest, and keeps the instrument as stored (section 4).
+func TestSkipsLaterFeatureUnchecked(t *testing.T) {
+	later := `{"id":"new","requires":["osif.grain"],"keymap":"all","volume":7,` +
+		`"modulators":[{"id":"m","type":"grain","target":"position","rate":"fast"}]}`
+	raw := `{"format":"OSIF","version":"1.1.0",` +
+		`"audio":{"sampleRate":44100,"channels":1,"bitsPerSample":16,"frames":100,"md5":"9e107d9d372bb6826bd81d3542a419d6"},` +
+		`"regions":[{"id":"a","start":0,"end":100}],` +
+		`"instruments":[{"id":"old","keymap":[{"keys":[0,127],"region":"a"}]},` + later + `]}`
+	doc, err := ParseDocument([]byte(raw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := Validate(doc); err != nil {
+		t.Fatalf("want the file to load, got %v", err)
+	}
+	if _, err := doc.Instrument("old", nil); err != nil {
+		t.Fatal(err)
+	}
+	// Even a caller that claims the name cannot load it: the reader does not
+	// know what the feature means.
+	if _, err := doc.Instrument("new", map[string]bool{"osif.grain": true}); !errors.Is(err, ErrSkipped) {
+		t.Fatalf("want the instrument skipped, got %v", err)
+	}
+	out, err := json.Marshal(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(out), later) {
+		t.Errorf("the skipped instrument was not kept as stored:\n%s", out)
+	}
+
+	// The same values without the later feature are errors, as before.
+	bad := strings.Replace(raw, `"requires":["osif.grain"],`, "", 1)
+	if doc, err := ParseDocument([]byte(bad)); err == nil {
+		if err := Validate(doc); err == nil {
+			t.Error("want the unknown values rejected when no later feature is required")
+		}
+	}
+	// An extension does not switch the checks off: its data lives under
+	// extensions, and every other field follows this version.
+	ext := strings.Replace(raw, "osif.grain", "org.example.grain", 1)
+	if doc, err := ParseDocument([]byte(ext)); err == nil {
+		if err := Validate(doc); err == nil {
+			t.Error("want the unknown values rejected in an instrument that requires only an extension")
+		}
+	}
+	// A skipped instrument still needs a valid, unique id, and regions are
+	// always checked.
+	dup := strings.Replace(raw, `"id":"new"`, `"id":"old"`, 1)
+	if doc, err := ParseDocument([]byte(dup)); err == nil {
+		if err := Validate(doc); err == nil || !strings.Contains(err.Error(), "duplicate instrument id") {
+			t.Errorf("want a duplicate id reported, got %v", err)
+		}
+	}
+	region := strings.Replace(raw, `"end":100}]`, `"end":100,"loop":{"start":5,"end":2}}]`, 1)
+	if doc, err := ParseDocument([]byte(region)); err == nil {
+		if err := Validate(doc); err == nil {
+			t.Error("want a bad region rejected")
 		}
 	}
 }

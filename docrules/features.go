@@ -36,11 +36,38 @@ func IsFeature(name string) bool {
 	return false
 }
 
+// UnknownFeature returns the first name in requires that begins with osif. and
+// is not a feature this version defines, or "" when there is none. Such a name
+// comes from a later version. A reader skips the instrument and does not
+// check the rest of it, because it may hold values the reader cannot judge
+// (section 4, Feature levels).
+func UnknownFeature(requires []string) string {
+	for _, k := range requires {
+		if strings.HasPrefix(k, "osif.") && !IsFeature(k) {
+			return k
+		}
+	}
+	return ""
+}
+
+// unknownFeature is UnknownFeature for an instrument as decoded JSON.
+func unknownFeature(in map[string]any) string {
+	reqs, _ := in["requires"].([]any)
+	names := make([]string, 0, len(reqs))
+	for _, rv := range reqs {
+		if k, ok := rv.(string); ok {
+			names = append(names, k)
+		}
+	}
+	return UnknownFeature(names)
+}
+
 // InstrumentFeatures returns, for each instrument of the document raw in
 // order, the features it uses, in name order. A core instrument has none. It
 // works on documents of any version, including 0.1.0 documents, which declare
 // no features (section 4, Versioning). Values with the wrong shape are left to
-// the schema and add no feature.
+// the schema and add no feature. An instrument that requires a feature of a
+// later version is not looked into, and has none.
 func InstrumentFeatures(raw []byte) ([][]string, error) {
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.UseNumber()
@@ -53,6 +80,9 @@ func InstrumentFeatures(raw []byte) ([][]string, error) {
 	out := make([][]string, len(instruments))
 	for i, iv := range instruments {
 		in, _ := iv.(map[string]any)
+		if unknownFeature(in) != "" {
+			continue
+		}
 		out[i] = featuresUsed(in, regions)
 	}
 	return out, nil

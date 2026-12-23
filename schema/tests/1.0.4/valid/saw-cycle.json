@@ -1,0 +1,51 @@
+{
+  "format": "OSIF",
+  "version": "1.0.4",
+  "audio": {
+    "sampleRate": 44100,
+    "channels": 1,
+    "bitsPerSample": 16,
+    "frames": 600,
+    "md5": "5a763ef630a7f087a9045905b477a5fe"
+  },
+  "regions": [
+    {
+      "id": "saw",
+      "name": "Sawtooth, 32 harmonics, 600 frames",
+      "start": 0,
+      "end": 600,
+      "root": { "hz": 73.5 },
+      "loop": { "start": 0, "end": 600 }
+    }
+  ],
+  "instruments": [
+    {
+      "id": "saw",
+      "name": "Cycle Saw",
+      "keymap": [{ "keys": [0, 127], "region": "saw" }],
+      "voice": { "maxVoices": 1 },
+      "modulators": [
+        {
+          "id": "amp",
+          "type": "adsr",
+          "target": "volume",
+          "amount": 1,
+          "attack": { "seconds": 0.01 },
+          "decay": { "seconds": 0.3 },
+          "sustain": 0.7,
+          "release": { "seconds": 0.25 }
+        },
+        {
+          "id": "vib",
+          "type": "lfo",
+          "target": "pitch",
+          "amount": 15,
+          "shape": "sine",
+          "rate": { "hz": 5.5 },
+          "fadeIn": { "seconds": 0.3 }
+        }
+      ]
+    }
+  ],
+  "meta": { "name": "Cycle Saw", "license": "CC0-1.0", "tags": ["single-cycle", "example"] }
+}

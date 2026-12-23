@@ -69,7 +69,15 @@ func validate(doc *Document, si *docrules.StreamInfo) error {
 		v.region(fmt.Sprintf("/regions/%d", i), &doc.Regions[i])
 	}
 	for i := range doc.Instruments {
-		v.instrument(fmt.Sprintf("/instruments/%d", i), &doc.Instruments[i])
+		in := &doc.Instruments[i]
+		p := fmt.Sprintf("/instruments/%d", i)
+		if in.UnknownFeature() != "" {
+			// Skipped for a feature of a later version: only its id is
+			// checked (section 4).
+			v.id(p+"/id", in.ID)
+			continue
+		}
+		v.instrument(p, in)
 	}
 	raw, err := json.Marshal(doc)
 	if err != nil {
@@ -168,13 +176,18 @@ func (v *validator) instrument(p string, in *Instrument) {
 	if in.ReferenceTempo != nil && (in.ReferenceTempo.BPM <= 0 || !finite(in.ReferenceTempo.BPM)) {
 		v.addf(p+"/referenceTempo/bpm", "must be positive")
 	}
-	if f, err := in.FilterSettings(); err != nil {
+	if f, err := in.storedFilter(); err != nil {
 		v.addf(p+"/filter", "%v", err)
 	} else if f != nil {
-		if !filterModes[f.Mode] {
+		// The fields of a filter that is off have no effect, and must still
+		// be valid (section 8). Only cutoff may then be absent.
+		off := f.Mode == "" || f.Mode == "off"
+		if !off && !filterModes[f.Mode] {
 			v.addf(p+"/filter/mode", "unknown filter mode %q", f.Mode)
 		}
-		if f.Cutoff == nil || !(f.Cutoff.Hz > 0) || !finite(f.Cutoff.Hz) {
+		if off && f.Cutoff == nil {
+			// Nothing to check.
+		} else if f.Cutoff == nil || !(f.Cutoff.Hz > 0) || !finite(f.Cutoff.Hz) {
 			v.addf(p+"/filter/cutoff", "is required, as a positive frequency in hz")
 		}
 		if !(f.Resonance >= 0 && f.Resonance <= 1) {
@@ -307,12 +320,16 @@ var ErrSkipped = errors.New("instrument requires an extension or feature this re
 // Instrument finds an instrument by id. It honours requires: an instrument
 // listing an extension key not in supported is skipped. This package is a full
 // player, so every feature of this version counts as implemented, and only a
-// feature name from a later version makes it skip the instrument.
+// feature name from a later version makes it skip the instrument, whatever
+// supported holds.
 func (d *Document) Instrument(id string, supported map[string]bool) (*Instrument, error) {
 	for i := range d.Instruments {
 		in := &d.Instruments[i]
 		if in.ID != id {
 			continue
+		}
+		if k := in.UnknownFeature(); k != "" {
+			return nil, fmt.Errorf("%w: %s", ErrSkipped, k)
 		}
 		for _, k := range in.Requires {
 			if docrules.IsFeature(k) {

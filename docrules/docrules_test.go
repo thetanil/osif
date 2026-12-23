@@ -276,3 +276,34 @@ func TestInstrumentFeatures(t *testing.T) {
 		t.Errorf("0.1.0 document: want no problems, got %v", probs)
 	}
 }
+
+// TestLaterFeatureUnchecked checks that an instrument requiring a feature of a
+// later version is not looked into, apart from its id and requires.
+func TestLaterFeatureUnchecked(t *testing.T) {
+	doc := func(inst string) []byte {
+		return []byte(`{"format":"OSIF","version":"1.1.0",
+			"audio":{"sampleRate":44100,"channels":1,"bitsPerSample":16,"frames":10,"md5":"9e107d9d372bb6826bd81d3542a419d6"},
+			"regions":[{"id":"a","start":0,"end":10}],"instruments":[` + inst + `]}`)
+	}
+	// Overlapping keys, a missing region and an undeclared filter: all errors
+	// in an instrument of this version.
+	body := `"keymap":[{"keys":[0,60],"region":"a"},{"keys":[50,70],"region":"nope"}],"filter":{"mode":"lowpass","cutoff":{"hz":500}}`
+	if probs := Check(doc(`{"id":"i","requires":["osif.grain"],`+body+`}`), Options{}); len(probs) > 0 {
+		t.Errorf("want the instrument left unchecked, got %v", probs)
+	}
+	if probs := Check(doc(`{"id":"i",`+body+`}`), Options{}); len(probs) < 3 {
+		t.Errorf("want three problems without the later feature, got %v", probs)
+	}
+	// A reader that says what it implements is told the instrument is skipped.
+	probs := Check(doc(`{"id":"i","requires":["osif.grain"],`+body+`}`), Options{Implements: map[string]bool{}})
+	if len(probs) != 1 || probs[0].Path != "/instruments/0/requires/0" {
+		t.Errorf("want one problem at /instruments/0/requires/0, got %v", probs)
+	}
+	feats, err := InstrumentFeatures(doc(`{"id":"i","requires":["osif.grain"],` + body + `}`))
+	if err != nil || len(feats) != 1 || len(feats[0]) != 0 {
+		t.Errorf("want no features worked out for a skipped instrument, got %v, %v", feats, err)
+	}
+	if UnknownFeature([]string{"osif.filter", "org.example.x"}) != "" || UnknownFeature([]string{"osif.filter", "osif.grain"}) != "osif.grain" {
+		t.Error("UnknownFeature")
+	}
+}
