@@ -5,7 +5,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/thetanil/osif/format"
+	"github.com/thetanil/osif/osifmeta"
 	"github.com/thetanil/osif/wav"
 )
 
@@ -18,7 +18,7 @@ import (
 // file encode it with a FLAC encoder first.
 //
 // The document is completed, and padding and seek points are added, as
-// format.PackFLAC describes. Use that instead for FLAC audio in a program that
+// osifmeta.PackFLAC describes. Use that instead for FLAC audio in a program that
 // should not include a codec.
 //
 // Pack reads the file back with Read before returning it, so it returns an
@@ -36,7 +36,7 @@ func Pack(audio, doc []byte) ([]byte, error) {
 			return nil, err
 		}
 	}
-	file, err := format.PackFLAC(audio, doc)
+	file, err := osifmeta.PackFLAC(audio, doc)
 	if err != nil {
 		return nil, err
 	}

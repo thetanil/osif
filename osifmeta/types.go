@@ -1,10 +1,10 @@
-// Package format holds the parts of OSIF that need no FLAC codec: the document
+// Package osifmeta holds the parts of OSIF that need no FLAC codec: the document
 // model and its validation, reading a file's header, and writing a document
 // into a FLAC stream that is already encoded. Importing it does not build a
 // codec into the program.
 //
 // Package osif builds on it to decode and encode audio.
-package format
+package osifmeta
 
 import (
 	"bytes"

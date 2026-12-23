@@ -9,7 +9,7 @@ import (
 	"os"
 
 	"github.com/mewkiz/flac/frame"
-	"github.com/thetanil/osif/format"
+	"github.com/thetanil/osif/osifmeta"
 )
 
 // File is a decoded OSIF file.
@@ -48,7 +48,7 @@ func ReadFile(path string) (*File, error) {
 func Read(r io.Reader) (*File, error) {
 	// ReadInfo leaves a bufio.Reader at the first audio frame.
 	br := bufio.NewReader(r)
-	info, err := format.ReadInfo(br)
+	info, err := osifmeta.ReadInfo(br)
 	if err != nil {
 		return nil, err
 	}

@@ -11,8 +11,8 @@ import (
 
 	"github.com/mewkiz/flac/frame"
 	"github.com/thetanil/osif/docrules"
-	"github.com/thetanil/osif/format"
 	"github.com/thetanil/osif/internal/flacfile"
+	"github.com/thetanil/osif/osifmeta"
 	"github.com/thetanil/osif/wav"
 )
 
@@ -174,9 +174,9 @@ func TestPackFLAC(t *testing.T) {
 		t.Error("tags changed")
 	}
 
-	// format.PackFLAC, which has no codec, makes the same file.
-	if same, err := format.PackFLAC(in, []byte(doc)); err != nil || !bytes.Equal(same, data) {
-		t.Errorf("format.PackFLAC gives a different file, or an error: %v", err)
+	// osifmeta.PackFLAC, which has no codec, makes the same file.
+	if same, err := osifmeta.PackFLAC(in, []byte(doc)); err != nil || !bytes.Equal(same, data) {
+		t.Errorf("osifmeta.PackFLAC gives a different file, or an error: %v", err)
 	}
 
 	// Packing the result again changes nothing.

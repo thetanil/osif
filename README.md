@@ -112,7 +112,7 @@ It also adds what section 3 recommends: padding directly after the document, and
 
 All its other metadata, such as tags and pictures, is kept. In Go, `osif.Pack` does all of this on bytes in memory: `file, err := osif.Pack(audio, document)`.
 
-A Go program that encodes its own FLAC, or only needs documents and headers, can import package `format` instead of `osif`. It has the document types, `ReadInfo`, `Validate`, `Embed` and `PackFLAC`, and builds no FLAC codec into the program. `PackFLAC` does what `osif.Pack` does for a FLAC file and checks the checksum of every FLAC frame, but does not decode the audio to check its MD5 signature.
+A Go program that encodes its own FLAC, or only needs documents and headers, can import package `osifmeta` instead of `osif`. It has the document types, `ReadInfo`, `Validate`, `Embed` and `PackFLAC`, and builds no FLAC codec into the program. `PackFLAC` does what `osif.Pack` does for a FLAC file and checks the checksum of every FLAC frame, but does not decode the audio to check its MD5 signature.
 
 `-info` reads only each file's header, so it is fast however long the audio is, but it cannot tell whether the audio is damaged or cut short; `-verify` can. It checks the document in both cases. A file it cannot read is reported on standard error and the rest are still read; the exit status is then 1. With several files, `-json` prints one document per line, in the order the files were given. In Go, `osif.ReadInfo` does the same as `-info` and `osif.Read` the same as `-info -verify`.
 
@@ -120,8 +120,8 @@ A Go program that encodes its own FLAC, or only needs documents and headers, can
 
 | Package | Contents |
 | --- | --- |
-| `osif` | Reading and decoding files, integrity checks, packing audio and a document into a file. Also offers the names in `format` that it had before that package existed |
-| `format` | The parts that need no FLAC codec: document types and validation, reading a file's header, packing audio that is already FLAC |
+| `osif` | Reading and decoding files, integrity checks, packing audio and a document into a file. Also offers the names in `osifmeta` that it had before that package existed |
+| `osifmeta` | The parts that need no FLAC codec: document types and validation, reading a file's header, packing audio that is already FLAC |
 | `render` | Voices, loops, modulators and mixing |
 | `rng` | The xoshiro128\*\* generator of section 9.7, checked against its test vectors |
 | `wav` | WAV reading and writing |
