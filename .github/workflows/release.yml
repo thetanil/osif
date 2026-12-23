@@ -4,33 +4,43 @@ name: Release
 # rendered to Ogg Vorbis, the instrument file they were rendered from, and
 # the command-line tools built for each platform.
 #
-# A released version is frozen (CLAUDE.md), so this workflow only ever
-# creates a release. It stops without changing anything when a release for
-# the tag already exists, and it never moves or re-creates a tag.
+# The release can be made two ways: push a tag, and this workflow creates the
+# release; or publish it on GitHub's release page, which makes the tag, and
+# this workflow attaches the files to it. Run it by hand, with the tag, to
+# attach the files to a release that has none.
+#
+# A released version is frozen (CLAUDE.md), so this workflow never moves a
+# tag, edits a release's notes, or touches a release that has its files.
 
 on:
   push:
     tags: ["v*.*.*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: An existing tag, such as v1.0.1, whose release has no files
+        required: true
 
 permissions:
   contents: write
   actions: read
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: release-${{ inputs.tag || github.ref_name }}
   cancel-in-progress: false
 
 jobs:
   release:
-    name: Release ${{ github.ref_name }}
+    name: Release ${{ inputs.tag || github.ref_name }}
     runs-on: ubuntu-latest
     env:
-      TAG: ${{ github.ref_name }}
+      TAG: ${{ inputs.tag || github.ref_name }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          ref: refs/tags/${{ inputs.tag || github.ref_name }}
 
       - name: Check the tag
         run: |
@@ -38,20 +48,26 @@ jobs:
           [[ "$TAG" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)$ ]] || fail "$TAG is not named vMAJOR.MINOR.PATCH"
           version="${TAG#v}"
 
-          [ "$(git cat-file -t "refs/tags/$TAG")" = tag ] || fail "$TAG is a lightweight tag; release tags are annotated"
-
           git fetch --quiet origin main
-          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || fail "$TAG is not on main"
+          sha=$(git rev-parse HEAD)
+          git merge-base --is-ancestor "$sha" origin/main || fail "$TAG is not on main"
 
           [ -f "schema/osif-$version.schema.json" ] ||
             fail "schema/osif-$version.schema.json does not exist: bump the version in the spec and schema before tagging $TAG"
 
-          passed=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&status=success" --jq .total_count)
-          [ "$passed" -gt 0 ] || fail "CI has not passed on $GITHUB_SHA"
-
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            fail "A release for $TAG already exists, and a released version never changes"
+          # SHA256SUMS is attached last, so a release that has it is complete.
+          if gh release view "$TAG" --json assets --jq '.assets[].name' 2>/dev/null | grep -qx SHA256SUMS; then
+            fail "The release for $TAG already has its files, and a released version never changes"
           fi
+
+          # CI may still be running when a release follows a merge closely.
+          runs() { gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$sha" --jq "[.workflow_runs[] | select($1)] | length"; }
+          for _ in $(seq 40); do
+            if [ "$(runs '.conclusion == "success"')" -gt 0 ]; then exit 0; fi
+            [ "$(runs '.status != "completed"')" -gt 0 ] || break
+            sleep 15
+          done
+          fail "CI has not passed on $sha"
 
       - uses: actions/setup-go@v7
         with:
@@ -75,8 +91,17 @@ jobs:
           .github/scripts/build_release.sh "$version" "$RUNNER_TEMP/dist"
           go run ./cmd/osif-validate -schema | cmp - "schema/osif-$version.schema.json"
 
-      - name: Create the release
+      - name: Publish
         run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            # Without SHA256SUMS an earlier upload was cut short, so replace
+            # what it left: the checksums must match every archive.
+            gh release upload "$TAG" --clobber \
+              "$RUNNER_TEMP"/demos/*.ogg "$RUNNER_TEMP/demos/core-demos.osif.flac" \
+              "$RUNNER_TEMP"/dist/osif_*
+            gh release upload "$TAG" "$RUNNER_TEMP/dist/SHA256SUMS"
+            exit 0
+          fi
           gh release create "$TAG" --verify-tag --title "OSIF $TAG" --generate-notes \
             --notes-file "$RUNNER_TEMP/demos/DEMOS.md" \
             "$RUNNER_TEMP"/demos/*.ogg "$RUNNER_TEMP/demos/core-demos.osif.flac" \
