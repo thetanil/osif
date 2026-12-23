@@ -4,16 +4,15 @@ import (
 	"bytes"
 	"encoding/binary"
 	"encoding/json"
-	"math/rand"
 	"os"
 	"reflect"
 	"strings"
 	"testing"
 
-	"github.com/mewkiz/flac"
 	"github.com/mewkiz/flac/frame"
-	"github.com/mewkiz/flac/meta"
 	"github.com/thetanil/osif/docrules"
+	"github.com/thetanil/osif/format"
+	"github.com/thetanil/osif/internal/flacfile"
 	"github.com/thetanil/osif/wav"
 )
 
@@ -22,42 +21,42 @@ const packDoc = `{"x-unknown":{"big":12345678901234567890},
   {"id":"c","start":5001,"end":6000},{"id":"d","start":19999,"end":20000}],
  "instruments":[{"id":"i","keymap":[{"keys":[0,127],"region":"a"}]}]}`
 
-func mustSplit(t *testing.T, data []byte) ([]rawBlock, []byte) {
+func mustSplit(t *testing.T, data []byte) ([]flacfile.Block, []byte) {
 	t.Helper()
-	blocks, audio, err := splitFLAC(data)
+	blocks, audio, err := flacfile.Split(data)
 	if err != nil {
 		t.Fatal(err)
 	}
 	return blocks, audio
 }
 
-func blockTypes(blocks []rawBlock) []byte {
+func blockTypes(blocks []flacfile.Block) []byte {
 	var types []byte
 	for _, b := range blocks {
-		types = append(types, b.typ)
+		types = append(types, b.Type)
 	}
 	return types
 }
 
-func samplesOf(pts []seekPoint) []uint64 {
+func samplesOf(pts []flacfile.SeekPoint) []uint64 {
 	var s []uint64
 	for _, p := range pts {
-		s = append(s, p.sample)
+		s = append(s, p.Sample)
 	}
 	return s
 }
 
 // checkPoints checks that each point leads to the frame it describes, using
-// the decoder, which knows nothing of scanFrames.
-func checkPoints(t *testing.T, audio []byte, pts []seekPoint) {
+// the decoder, which knows nothing of flacfile.ScanFrames.
+func checkPoints(t *testing.T, audio []byte, pts []flacfile.SeekPoint) {
 	t.Helper()
 	for _, p := range pts {
-		fr, err := frame.Parse(bytes.NewReader(audio[p.offset:]))
+		fr, err := frame.Parse(bytes.NewReader(audio[p.Offset:]))
 		if err != nil {
 			t.Errorf("point %+v: %v", p, err)
 			continue
 		}
-		if fr.BlockSize != p.size {
+		if fr.BlockSize != p.Size {
 			t.Errorf("point %+v: the frame has %d samples", p, fr.BlockSize)
 		}
 	}
@@ -93,14 +92,14 @@ func TestPackWAV(t *testing.T) {
 	}
 
 	blocks, audio := mustSplit(t, data)
-	if got := blockTypes(blocks); !bytes.Equal(got, []byte{blockStreamInfo, blockApplication, blockPadding, blockSeekTable}) {
+	if got := blockTypes(blocks); !bytes.Equal(got, []byte{flacfile.StreamInfoBlock, flacfile.ApplicationBlock, flacfile.PaddingBlock, flacfile.SeekTableBlock}) {
 		t.Errorf("block types %v", got)
 	}
-	if n := len(blocks[2].data); n != 4096 {
+	if n := len(blocks[2].Data); n != 4096 {
 		t.Errorf("%d bytes of padding", n)
 	}
 	// Frames hold 4096 samples: regions b and c start in the second.
-	pts := parseSeekTable(blocks[3].data)
+	pts := flacfile.ParseSeekTable(blocks[3].Data)
 	if got := samplesOf(pts); !reflect.DeepEqual(got, []uint64{0, 4096, 16384}) {
 		t.Errorf("seek points at %v", got)
 	}
@@ -118,7 +117,7 @@ func TestPackFLAC(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	frames, err := scanFrames(audio, uint64(info.Frames))
+	frames, err := flacfile.ScanFrames(audio, uint64(info.Frames))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -135,17 +134,17 @@ func TestPackFLAC(t *testing.T) {
 		table = binary.BigEndian.AppendUint64(table, offset)
 		table = binary.BigEndian.AppendUint16(table, size)
 	}
-	add(frames[2].sample, frames[2].offset, frames[2].size)
-	add(frames[3].sample, frames[3].offset+1, frames[3].size)
+	add(frames[2].Sample, frames[2].Offset, frames[2].Size)
+	add(frames[3].Sample, frames[3].Offset+1, frames[3].Size)
 	add(1<<64-1, 0, 0)
-	tags := rawBlock{typ: 4, data: []byte("\x04\x00\x00\x00test\x00\x00\x00\x00")}
-	in, err := joinFLAC([]rawBlock{
+	tags := flacfile.Block{Type: 4, Data: []byte("\x04\x00\x00\x00test\x00\x00\x00\x00")}
+	in, err := flacfile.Join([]flacfile.Block{
 		blocks[0],
-		{typ: blockPadding, data: make([]byte, 8000)},
-		{typ: blockSeekTable, data: table},
+		{Type: flacfile.PaddingBlock, Data: make([]byte, 8000)},
+		{Type: flacfile.SeekTableBlock, Data: table},
 		tags,
-		osifBlock([]byte("old")),
-		{typ: blockPadding, data: make([]byte, 1000)},
+		{Type: flacfile.ApplicationBlock, Data: []byte("OSIFold")},
+		{Type: flacfile.PaddingBlock, Data: make([]byte, 1000)},
 	}, audio)
 	if err != nil {
 		t.Fatal(err)
@@ -159,20 +158,25 @@ func TestPackFLAC(t *testing.T) {
 	if !bytes.Equal(gotAudio, audio) {
 		t.Error("the encoded audio changed")
 	}
-	if !bytes.Equal(got[0].data, blocks[0].data) {
+	if !bytes.Equal(got[0].Data, blocks[0].Data) {
 		t.Error("STREAMINFO changed")
 	}
-	if types := blockTypes(got); !bytes.Equal(types, []byte{blockStreamInfo, blockApplication, blockPadding, blockSeekTable, 4}) {
+	if types := blockTypes(got); !bytes.Equal(types, []byte{flacfile.StreamInfoBlock, flacfile.ApplicationBlock, flacfile.PaddingBlock, flacfile.SeekTableBlock, 4}) {
 		t.Fatalf("block types %v", types)
 	}
-	if n := len(got[2].data); n != 9000 {
+	if n := len(got[2].Data); n != 9000 {
 		t.Errorf("%d bytes of padding, want the 9000 it had", n)
 	}
-	if pts := parseSeekTable(got[3].data); !reflect.DeepEqual(pts, []seekPoint{frames[0], frames[2]}) {
+	if pts := flacfile.ParseSeekTable(got[3].Data); !reflect.DeepEqual(pts, []flacfile.SeekPoint{frames[0], frames[2]}) {
 		t.Errorf("seek points %+v", pts)
 	}
-	if !bytes.Equal(got[4].data, tags.data) {
+	if !bytes.Equal(got[4].Data, tags.Data) {
 		t.Error("tags changed")
+	}
+
+	// format.PackFLAC, which has no codec, makes the same file.
+	if same, err := format.PackFLAC(in, []byte(doc)); err != nil || !bytes.Equal(same, data) {
+		t.Errorf("format.PackFLAC gives a different file, or an error: %v", err)
 	}
 
 	// Packing the result again changes nothing.
@@ -197,10 +201,10 @@ func TestPackPaddingAndNoRegions(t *testing.T) {
 	}
 	blocks, _ := mustSplit(t, data)
 	// An empty seek table is not valid FLAC, so there is none.
-	if types := blockTypes(blocks); !bytes.Equal(types, []byte{blockStreamInfo, blockApplication, blockPadding}) {
+	if types := blockTypes(blocks); !bytes.Equal(types, []byte{flacfile.StreamInfoBlock, flacfile.ApplicationBlock, flacfile.PaddingBlock}) {
 		t.Fatalf("block types %v", types)
 	}
-	if doc, pad := len(blocks[1].data)-4, len(blocks[2].data); pad*4 < doc || pad > doc/4+1 {
+	if doc, pad := len(blocks[1].Data)-4, len(blocks[2].Data); pad*4 < doc || pad > doc/4+1 {
 		t.Errorf("%d bytes of padding for a %d-byte document", pad, doc)
 	}
 }
@@ -233,56 +237,6 @@ func TestPackRejects(t *testing.T) {
 	} {
 		if _, err := Pack([]byte(c.audio), []byte(c.doc)); err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: got %v, want error containing %q", c.name, err, c.want)
-		}
-	}
-}
-
-// TestScanFrames checks streams with fixed and variable block sizes, with
-// enough frames for numbers of several bytes, against what was encoded.
-func TestScanFrames(t *testing.T) {
-	rnd := rand.New(rand.NewSource(1))
-	for _, variable := range []bool{false, true} {
-		ws := &memWriteSeeker{}
-		enc, err := flac.NewEncoder(ws, &meta.StreamInfo{BlockSizeMin: 16, BlockSizeMax: 4608, SampleRate: 44100, NChannels: 1, BitsPerSample: 16})
-		if err != nil {
-			t.Fatal(err)
-		}
-		var want []uint64
-		total := 0
-		for range 3000 {
-			n := 16
-			if variable {
-				n = []int{16, 100, 192, 256, 300, 576, 1024, 4608}[rnd.Intn(8)]
-			}
-			want = append(want, uint64(total))
-			total += n
-			s := make([]int32, n)
-			for i := range s {
-				s[i] = int32(rnd.Intn(1<<16) - 1<<15)
-			}
-			// Audio that looks like the start of a frame.
-			s[3], s[4] = -8, -13816
-			if err := enc.WriteFrame(&frame.Frame{
-				Header:    frame.Header{HasFixedBlockSize: !variable, BlockSize: uint16(n), SampleRate: 44100, Channels: frame.ChannelsMono, BitsPerSample: 16},
-				Subframes: []*frame.Subframe{{SubHeader: frame.SubHeader{Pred: frame.PredVerbatim}, Samples: s, NSamples: n}},
-			}); err != nil {
-				t.Fatal(err)
-			}
-		}
-		if err := enc.Close(); err != nil {
-			t.Fatal(err)
-		}
-		_, audio := mustSplit(t, ws.buf)
-		frames, err := scanFrames(audio, uint64(total))
-		if err != nil {
-			t.Fatalf("variable %v: %v", variable, err)
-		}
-		if !reflect.DeepEqual(samplesOf(frames), want) {
-			t.Errorf("variable %v: wrong frames", variable)
-		}
-		checkPoints(t, audio, frames)
-		if _, err := scanFrames(audio, uint64(total)+1); err == nil {
-			t.Error("accepted a wrong total")
 		}
 	}
 }

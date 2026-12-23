@@ -1,4 +1,4 @@
-package osif
+package format
 
 import (
 	"encoding/json"

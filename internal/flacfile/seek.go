@@ -1,4 +1,4 @@
-package osif
+package flacfile
 
 import (
 	"encoding/binary"
@@ -8,62 +8,63 @@ import (
 	"sort"
 )
 
-// seekPoint is the position of one FLAC frame, as a seek table records it.
-type seekPoint struct {
-	sample uint64 // number of the frame's first sample
-	offset uint64 // bytes from the first frame's header to this one's
-	size   uint16 // samples in the frame
+// SeekPoint is the position of one FLAC frame, as a seek table records it.
+type SeekPoint struct {
+	Sample uint64 // number of the frame's first sample
+	Offset uint64 // bytes from the first frame's header to this one's
+	Size   uint16 // samples in the frame
 }
 
 const seekPointSize = 18
 
-func parseSeekTable(b []byte) []seekPoint {
-	var pts []seekPoint
+// ParseSeekTable reads the points in the body of a SEEKTABLE block.
+func ParseSeekTable(b []byte) []SeekPoint {
+	var pts []SeekPoint
 	for ; len(b) >= seekPointSize; b = b[seekPointSize:] {
-		pts = append(pts, seekPoint{
-			sample: binary.BigEndian.Uint64(b),
-			offset: binary.BigEndian.Uint64(b[8:]),
-			size:   binary.BigEndian.Uint16(b[16:]),
+		pts = append(pts, SeekPoint{
+			Sample: binary.BigEndian.Uint64(b),
+			Offset: binary.BigEndian.Uint64(b[8:]),
+			Size:   binary.BigEndian.Uint16(b[16:]),
 		})
 	}
 	return pts
 }
 
-// seekTable returns the body of a seek table with a point at the FLAC frame
-// that holds the start of each region, and the points of old that match a
-// frame. Points are in order and none is repeated. The regions must lie within
-// the audio.
-func seekTable(frames []seekPoint, regions []Region, old []seekPoint) []byte {
-	// at returns the index of the frame that holds sample.
-	at := func(sample uint64) int {
-		return sort.Search(len(frames), func(i int) bool { return frames[i].sample > sample }) - 1
+// SeekTable returns the body of a SEEKTABLE block with a point at the FLAC
+// frame that holds each sample in at, and the points of old that match a frame.
+// Points are in order and none is repeated. The samples must lie within the
+// audio, and frames must not be empty.
+func SeekTable(frames []SeekPoint, at []uint64, old []SeekPoint) []byte {
+	// find returns the index of the frame that holds sample.
+	find := func(sample uint64) int {
+		return sort.Search(len(frames), func(i int) bool { return frames[i].Sample > sample }) - 1
 	}
 	var use []int
-	for _, r := range regions {
-		use = append(use, at(uint64(r.Start)))
+	for _, sample := range at {
+		use = append(use, find(sample))
 	}
 	for _, p := range old {
-		if i := at(p.sample); frames[i] == p {
+		if i := find(p.Sample); frames[i] == p {
 			use = append(use, i)
 		}
 	}
 	slices.Sort(use)
 	var b []byte
 	for _, i := range slices.Compact(use) {
-		b = binary.BigEndian.AppendUint64(b, frames[i].sample)
-		b = binary.BigEndian.AppendUint64(b, frames[i].offset)
-		b = binary.BigEndian.AppendUint16(b, frames[i].size)
+		b = binary.BigEndian.AppendUint64(b, frames[i].Sample)
+		b = binary.BigEndian.AppendUint64(b, frames[i].Offset)
+		b = binary.BigEndian.AppendUint16(b, frames[i].Size)
 	}
 	return b
 }
 
-// scanFrames finds every FLAC frame in audio, which must hold exactly total
+// ScanFrames finds every FLAC frame in audio, which must hold exactly total
 // samples per channel. It does not decode them: a frame ends where its CRC-16
 // comes out right and either the stream ends or a header follows with a valid
 // CRC-8 and the next number in sequence. A stream with a damaged frame is
 // therefore an error.
-func scanFrames(audio []byte, total uint64) ([]seekPoint, error) {
-	var frames []seekPoint
+func ScanFrames(audio []byte, total uint64) ([]SeekPoint, error) {
+	var frames []SeekPoint
 	var sample uint64
 	var variable bool
 	for pos := 0; pos < len(audio); {
@@ -81,7 +82,7 @@ func scanFrames(audio []byte, total uint64) ([]seekPoint, error) {
 		if !ok || h.variable != variable || h.num != want(len(frames), sample) {
 			return nil, fmt.Errorf("FLAC audio: no valid frame at byte %d of the audio, for sample %d", pos, sample)
 		}
-		frames = append(frames, seekPoint{sample: sample, offset: uint64(pos), size: h.blockSize})
+		frames = append(frames, SeekPoint{Sample: sample, Offset: uint64(pos), Size: h.blockSize})
 		sample += uint64(h.blockSize)
 
 		end := -1
@@ -103,7 +104,7 @@ func scanFrames(audio []byte, total uint64) ([]seekPoint, error) {
 			}
 		}
 		if end < 0 {
-			return nil, fmt.Errorf("FLAC audio: the frame at byte %d of the audio, for sample %d, is damaged or cut short", pos, frames[len(frames)-1].sample)
+			return nil, fmt.Errorf("FLAC audio: the frame at byte %d of the audio, for sample %d, is damaged or cut short", pos, frames[len(frames)-1].Sample)
 		}
 		pos = end
 	}
