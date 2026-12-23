@@ -18,12 +18,27 @@ const flacMagic = "fLaC"
 // Block types from the FLAC format.
 const (
 	blockStreamInfo  = 0
+	blockPadding     = 1
 	blockApplication = 2
+	blockSeekTable   = 3
 )
+
+// maxBlockSize is the most data a FLAC metadata block can hold.
+const maxBlockSize = 1<<24 - 1
 
 type rawBlock struct {
 	typ  byte
 	data []byte
+}
+
+func (b rawBlock) isOSIF() bool {
+	return b.typ == blockApplication && len(b.data) >= 4 && binary.BigEndian.Uint32(b.data) == AppID
+}
+
+// osifBlock returns the application block that stores doc.
+func osifBlock(doc []byte) rawBlock {
+	app := binary.BigEndian.AppendUint32(make([]byte, 0, 4+len(doc)), AppID)
+	return rawBlock{typ: blockApplication, data: append(app, doc...)}
 }
 
 // splitFLAC separates a native FLAC stream into its metadata blocks and the
@@ -97,25 +112,28 @@ func Embed(data []byte, doc []byte) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	app := make([]byte, 4+len(doc))
-	binary.BigEndian.PutUint32(app, AppID)
-	copy(app[4:], doc)
-
-	out := []rawBlock{blocks[0], {typ: blockApplication, data: app}}
+	out := []rawBlock{blocks[0], osifBlock(doc)}
 	for _, b := range blocks[1:] {
-		if b.typ == blockApplication && len(b.data) >= 4 && binary.BigEndian.Uint32(b.data) == AppID {
-			continue
+		if !b.isOSIF() {
+			out = append(out, b)
 		}
-		out = append(out, b)
 	}
+	return joinFLAC(out, audio)
+}
+
+// joinFLAC is the reverse of splitFLAC.
+func joinFLAC(blocks []rawBlock, audio []byte) ([]byte, error) {
 	var buf bytes.Buffer
 	buf.WriteString(flacMagic)
-	for i, b := range out {
+	for i, b := range blocks {
+		n := len(b.data)
+		if n > maxBlockSize {
+			return nil, fmt.Errorf("FLAC metadata block of type %d is %d bytes, more than %d", b.typ, n, maxBlockSize)
+		}
 		hdr := b.typ
-		if i == len(out)-1 {
+		if i == len(blocks)-1 {
 			hdr |= 0x80
 		}
-		n := len(b.data)
 		buf.Write([]byte{hdr, byte(n >> 16), byte(n >> 8), byte(n)})
 		buf.Write(b.data)
 	}

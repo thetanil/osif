@@ -103,7 +103,14 @@ go run ./cmd/osif-render -i examples/tone/tone.osif.flac -notes examples/tone/no
 go run ./cmd/osif-pack -audio my.wav -doc my.json -o my.osif.flac
 ```
 
-`osif-pack` fills in the document's `audio` object from the audio, so the integrity fields always match.
+`osif-pack` fills in the document's `audio` object from the audio, so the integrity fields always match. The encoded audio of a FLAC file goes into the result exactly as it is, never encoded again. WAV audio is encoded without compression, so for a smaller file, encode it with a FLAC encoder first.
+
+It also adds what section 3 recommends: padding directly after the document, and a seek point for the start of every region. FLAC seek points name whole FLAC frames, so each is at the FLAC frame that holds the region's start. When a FLAC file has these blocks already:
+
+- Its seek points are kept and the regions' are added. Placeholders, and points that do not match a frame of the stream, are dropped.
+- Its padding moves to directly after the document. It keeps its size, or grows to the recommended one.
+
+All its other metadata, such as tags and pictures, is kept. In Go, `osif.Pack` does all of this on bytes in memory: `file, err := osif.Pack(audio, document)`.
 
 `-info` reads only each file's header, so it is fast however long the audio is, but it cannot tell whether the audio is damaged or cut short; `-verify` can. It checks the document in both cases. A file it cannot read is reported on standard error and the rest are still read; the exit status is then 1. With several files, `-json` prints one document per line, in the order the files were given. In Go, `osif.ReadInfo` does the same as `-info` and `osif.Read` the same as `-info -verify`.
 
@@ -111,7 +118,7 @@ go run ./cmd/osif-pack -audio my.wav -doc my.json -o my.osif.flac
 
 | Package | Contents |
 | --- | --- |
-| `osif` | Container and document reading, integrity checks, validation, embedding a document in FLAC |
+| `osif` | Container and document reading, integrity checks, validation, packing audio and a document into a file |
 | `render` | Voices, loops, modulators and mixing |
 | `rng` | The xoshiro128\*\* generator of section 9.7, checked against its test vectors |
 | `wav` | WAV reading and writing |

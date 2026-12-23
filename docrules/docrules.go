@@ -23,6 +23,9 @@ import (
 	"unicode/utf8"
 )
 
+// Version is the version of the specification this source tree implements.
+const Version = "1.0.1"
+
 // Problem is one broken rule, located by a JSON Pointer into the document.
 type Problem struct {
 	Path    string
