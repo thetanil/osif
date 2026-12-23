@@ -277,15 +277,24 @@ type Filter struct {
 // FilterSettings decodes the instrument's filter. It returns nil when the
 // instrument has no filter or its mode is off. Slope defaults to 12.
 func (in *Instrument) FilterSettings() (*Filter, error) {
+	f, err := in.storedFilter()
+	if err != nil || f == nil || f.Mode == "" || f.Mode == "off" {
+		return nil, err
+	}
+	return f, nil
+}
+
+// storedFilter decodes the instrument's filter object whatever its mode, with
+// slope defaulted to 12. It returns nil when the instrument has none. A filter
+// whose mode is off has no effect, and its fields must still be valid
+// (section 8).
+func (in *Instrument) storedFilter() (*Filter, error) {
 	if len(in.Filter) == 0 || string(in.Filter) == "null" {
 		return nil, nil
 	}
 	f := &Filter{}
 	if err := json.Unmarshal(in.Filter, f); err != nil {
 		return nil, err
-	}
-	if f.Mode == "" || f.Mode == "off" {
-		return nil, nil
 	}
 	if f.Slope == 0 {
 		f.Slope = 12

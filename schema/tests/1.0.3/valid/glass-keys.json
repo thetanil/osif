@@ -1,0 +1,93 @@
+{
+  "format": "OSIF",
+  "version": "1.0.3",
+  "audio": {
+    "sampleRate": 44100,
+    "channels": 1,
+    "bitsPerSample": 16,
+    "frames": 97356,
+    "md5": "848a7dee7ba6af4dd12bc3227c15bd50"
+  },
+  "regions": [
+    {
+      "id": "low",
+      "name": "Glass, low",
+      "start": 0,
+      "end": 48720,
+      "root": { "hz": 131.25 },
+      "loop": { "start": 26544, "end": 48720 },
+      "annotations": { "osif.loudness": { "lufs": -14.2, "peak": 0.8 } }
+    },
+    {
+      "id": "high",
+      "name": "Glass, high",
+      "start": 48720,
+      "end": 97356,
+      "root": { "hz": 525 },
+      "loop": { "start": 26460, "end": 48636 },
+      "annotations": { "osif.loudness": { "lufs": -13.3, "peak": 0.757 } }
+    }
+  ],
+  "instruments": [
+    {
+      "id": "glass",
+      "requires": ["osif.filter", "osif.modulation", "osif.polyphony"],
+      "name": "Glass Keys",
+      "shortName": "GLASSKEYS",
+      "volume": 0.8,
+      "pan": 0,
+      "keymap": [{ "keys": [0, 59], "region": "low" }, { "keys": [60, 127], "region": "high" }],
+      "voice": { "maxVoices": 0, "fadeout": { "seconds": 0.6 }, "velocityAmount": 0.8 },
+      "filter": { "mode": "lowpass", "cutoff": { "hz": 4000 }, "resonance": 0.1, "slope": 12 },
+      "modulators": [
+        {
+          "id": "amp",
+          "type": "adsr",
+          "target": "volume",
+          "amount": 1,
+          "attack": { "seconds": 0.005 },
+          "decay": { "seconds": 0.8 },
+          "sustain": 0.6,
+          "release": { "seconds": 0.5 }
+        },
+        {
+          "id": "vib",
+          "type": "lfo",
+          "target": "pitch",
+          "amount": 12,
+          "shape": "sine",
+          "rate": { "beats": [1, 2] },
+          "fadeIn": { "seconds": 0.4 }
+        },
+        {
+          "id": "bright",
+          "type": "tracking",
+          "target": "cutoff",
+          "amount": 2400,
+          "source": "velocity",
+          "in": [0, 1],
+          "out": [0, 1]
+        },
+        { "id": "spread", "type": "random", "target": "pan", "amount": 0.15, "out": [-1, 1] }
+      ],
+      "seed": 2026,
+      "referenceTempo": { "bpm": 120 },
+      "annotations": {
+        "org.example.labels": { "version": "1", "generator": "hand-labelled", "category": "keys" }
+      }
+    }
+  ],
+  "annotations": {
+    "org.example.labels": { "version": "1", "generator": "hand-labelled", "notes": ["C3", "C5"] }
+  },
+  "meta": {
+    "name": "Glass Keys",
+    "author": "OSIF project",
+    "license": "CC0-1.0",
+    "copyright": "No rights reserved",
+    "url": "https://github.com/thetanil/osif",
+    "description": "Two looped samples of a synthesised glassy electric piano, split at middle C.",
+    "tags": ["keys", "example"]
+  },
+  "extensions": { "org.example.editor": { "selectedInstrument": "glass" } }
+}

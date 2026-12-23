@@ -1,0 +1,70 @@
+{
+  "format": "OSIF",
+  "version": "1.0.3",
+  "audio": {
+    "sampleRate": 44100,
+    "channels": 1,
+    "bitsPerSample": 16,
+    "frames": 105840,
+    "md5": "e8033697a77351516e6a426b83210c46"
+  },
+  "regions": [
+    { "id": "k1", "name": "Kick 1", "start": 0, "end": 13230, "pitched": false, "oneShot": true },
+    { "id": "h1", "name": "Hat 1", "start": 13230, "end": 26460, "pitched": false, "oneShot": true },
+    { "id": "s1", "name": "Snare 1", "start": 26460, "end": 39690, "pitched": false, "oneShot": true },
+    { "id": "h2", "name": "Hat 2", "start": 39690, "end": 52920, "pitched": false, "oneShot": true },
+    { "id": "k2", "name": "Kick 2", "start": 52920, "end": 66150, "pitched": false, "oneShot": true },
+    { "id": "k3", "name": "Kick 3", "start": 66150, "end": 79380, "pitched": false, "oneShot": true },
+    { "id": "s2", "name": "Snare 2", "start": 79380, "end": 92610, "pitched": false, "oneShot": true },
+    { "id": "h3", "name": "Hat 3", "start": 92610, "end": 105840, "pitched": false, "oneShot": true },
+    {
+      "id": "s1-rev",
+      "name": "Snare 1, reversed",
+      "start": 26460,
+      "end": 39690,
+      "pitched": false,
+      "oneShot": true,
+      "reverse": true
+    }
+  ],
+  "instruments": [
+    {
+      "id": "break",
+      "name": "Break, sliced",
+      "shortName": "BREAK",
+      "keymap": [
+        { "keys": [36, 36], "region": "k1" },
+        { "keys": [37, 37], "region": "h1" },
+        { "keys": [38, 38], "region": "s1" },
+        { "keys": [39, 39], "region": "h2" },
+        { "keys": [40, 40], "region": "k2" },
+        { "keys": [41, 41], "region": "k3" },
+        { "keys": [42, 42], "region": "s2" },
+        { "keys": [43, 43], "region": "h3" },
+        { "keys": [44, 44], "region": "s1-rev" }
+      ],
+      "voice": { "maxVoices": 1 },
+      "referenceTempo": { "bpm": 100 }
+    },
+    {
+      "id": "kit",
+      "requires": ["osif.polyphony"],
+      "name": "Break kit",
+      "shortName": "BREAKKIT",
+      "keymap": [
+        { "keys": [36, 36], "region": "k1" },
+        { "keys": [37, 37], "region": "s1-rev" },
+        { "keys": [38, 38], "region": "s1" },
+        { "keys": [42, 42], "region": "h1" }
+      ],
+      "voice": { "maxVoices": 0 },
+      "referenceTempo": { "bpm": 100 }
+    }
+  ],
+  "meta": {
+    "name": "Break",
+    "license": "CC0-1.0",
+    "description": "One bar of a synthesised drum break at 100 BPM, cut into eighth-note slices.",
+    "tags": ["drums", "break", "example"]
+  }
+}

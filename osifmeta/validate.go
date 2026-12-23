@@ -168,13 +168,18 @@ func (v *validator) instrument(p string, in *Instrument) {
 	if in.ReferenceTempo != nil && (in.ReferenceTempo.BPM <= 0 || !finite(in.ReferenceTempo.BPM)) {
 		v.addf(p+"/referenceTempo/bpm", "must be positive")
 	}
-	if f, err := in.FilterSettings(); err != nil {
+	if f, err := in.storedFilter(); err != nil {
 		v.addf(p+"/filter", "%v", err)
 	} else if f != nil {
-		if !filterModes[f.Mode] {
+		// The fields of a filter that is off have no effect, and must still
+		// be valid (section 8). Only cutoff may then be absent.
+		off := f.Mode == "" || f.Mode == "off"
+		if !off && !filterModes[f.Mode] {
 			v.addf(p+"/filter/mode", "unknown filter mode %q", f.Mode)
 		}
-		if f.Cutoff == nil || !(f.Cutoff.Hz > 0) || !finite(f.Cutoff.Hz) {
+		if off && f.Cutoff == nil {
+			// Nothing to check.
+		} else if f.Cutoff == nil || !(f.Cutoff.Hz > 0) || !finite(f.Cutoff.Hz) {
 			v.addf(p+"/filter/cutoff", "is required, as a positive frequency in hz")
 		}
 		if !(f.Resonance >= 0 && f.Resonance <= 1) {

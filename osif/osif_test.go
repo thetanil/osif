@@ -413,6 +413,11 @@ func TestValidateRenderedFields(t *testing.T) {
 		}, ""},
 		{func(in *Instrument) { in.Filter = []byte(`{"mode":"off"}`) }, ""},
 		{func(in *Instrument) { in.Filter = []byte(`{"mode":"lowpass"}`) }, "/filter/cutoff"},
+		// A filter that is off has no effect, and its fields must still be valid.
+		{func(in *Instrument) { in.Filter = []byte(`{"mode":"off","cutoff":{"hz":800},"slope":24}`) }, ""},
+		{func(in *Instrument) { in.Filter = []byte(`{"mode":"off","slope":18}`) }, "/filter/slope"},
+		{func(in *Instrument) { in.Filter = []byte(`{"resonance":2}`) }, "/filter/resonance"},
+		{func(in *Instrument) { in.Filter = []byte(`{"mode":"off","cutoff":{"hz":0}}`) }, "/filter/cutoff"},
 		{func(in *Instrument) { in.Filter = []byte(`{"mode":"comb","cutoff":{"hz":800}}`) }, "/filter/mode"},
 		{func(in *Instrument) { in.Filter = []byte(`{"mode":"notch","cutoff":{"hz":800},"slope":18}`) }, "/filter/slope"},
 		{func(in *Instrument) { in.Filter = []byte(`{"mode":"notch","cutoff":{"hz":800},"resonance":2}`) }, "/filter/resonance"},
