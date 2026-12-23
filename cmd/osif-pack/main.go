@@ -6,7 +6,10 @@
 //	osif-pack -audio kit.wav -doc kit.json -o kit.osif.flac
 //
 // The audio may be FLAC, whose encoded audio is kept as it is, or integer PCM
-// WAV, which is encoded to FLAC without compression.
+// WAV, which is encoded to FLAC.
+//
+// It does not check the document against the JSON Schema, so a misspelt field
+// name gets through. Run osif-validate on the result to check that.
 package main
 
 import (

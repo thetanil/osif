@@ -90,6 +90,11 @@ const minPadding = 4096
 // PackFLAC returns an error if the document is invalid, or if a FLAC frame is
 // missing or fails its checksum. It does not decode the audio, so it cannot
 // check it against the MD5 signature in STREAMINFO; osif.Pack does.
+//
+// PackFLAC does not check the document against the JSON Schema. Readers ignore
+// fields they do not know, so a misspelt field name is kept and gives no error.
+// To catch those, check the document of the finished file, Info.RawDoc, with
+// schema.Check.
 func PackFLAC(data, doc []byte) ([]byte, error) {
 	a, err := StreamInfoAudio(data)
 	if err != nil {

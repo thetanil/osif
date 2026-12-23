@@ -103,14 +103,16 @@ go run ./cmd/osif-render -i examples/tone/tone.osif.flac -notes examples/tone/no
 go run ./cmd/osif-pack -audio my.wav -doc my.json -o my.osif.flac
 ```
 
-`osif-pack` fills in the document's `audio` object from the audio, so the integrity fields always match. The encoded audio of a FLAC file goes into the result exactly as it is, never encoded again. WAV audio is encoded without compression, so for a smaller file, encode it with a FLAC encoder first.
+`osif-pack` fills in the document's `audio` object from the audio, so the integrity fields always match. The encoded audio of a FLAC file goes into the result exactly as it is, never encoded again. WAV audio is encoded to FLAC with a simple built-in encoder. The `flac` tool or ffmpeg can make a smaller file, so encode with one of those first if size matters.
 
 It also adds what section 3 recommends: padding directly after the document, and a seek point for the start of every region. FLAC seek points name whole FLAC frames, so each is at the FLAC frame that holds the region's start. When a FLAC file has these blocks already:
 
 - Its seek points are kept and the regions' are added. Placeholders, and points that do not match a frame of the stream, are dropped.
 - Its padding moves to directly after the document. It keeps its size, or grows to the recommended one.
 
-All its other metadata, such as tags and pictures, is kept. In Go, `osif.Pack` does all of this on bytes in memory: `file, err := osif.Pack(audio, document)`.
+All its other metadata, such as tags and pictures, is kept. `osif-pack` rejects a document that breaks a rule a player depends on, but it does not run the JSON Schema. A misspelt field name counts as an unknown field and is kept without a warning, so check the result with `osif-validate`.
+
+In Go, `osif.Pack` does all of this on bytes in memory: `file, err := osif.Pack(audio, document)`. It does not run the schema either; `schema.Check` does.
 
 A Go program that encodes its own FLAC, or only needs documents and headers, can import package `osifmeta` instead of `osif`. It has the document types, `ReadInfo`, `Validate`, `Embed` and `PackFLAC`, and builds no FLAC codec into the program. `PackFLAC` does what `osif.Pack` does for a FLAC file and checks the checksum of every FLAC frame, but does not decode the audio to check its MD5 signature.
 
