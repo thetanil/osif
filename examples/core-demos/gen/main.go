@@ -14,7 +14,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/thetanil/osif/osif"
+	"github.com/thetanil/osif/v2/osif"
 )
 
 const rate = 44100

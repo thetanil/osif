@@ -10,10 +10,10 @@ import (
 	"testing"
 
 	"github.com/mewkiz/flac/frame"
-	"github.com/thetanil/osif/docrules"
-	"github.com/thetanil/osif/internal/flacfile"
-	"github.com/thetanil/osif/osifmeta"
-	"github.com/thetanil/osif/wav"
+	"github.com/thetanil/osif/v2/docrules"
+	"github.com/thetanil/osif/v2/internal/flacfile"
+	"github.com/thetanil/osif/v2/osifmeta"
+	"github.com/thetanil/osif/v2/wav"
 )
 
 const packDoc = `{"x-unknown":{"big":12345678901234567890},

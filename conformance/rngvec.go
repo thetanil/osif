@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strconv"
 
-	"github.com/thetanil/osif/rng"
+	"github.com/thetanil/osif/v2/rng"
 )
 
 // RNGVector is one generator test vector (section 9.7): the first outputs of

@@ -7,8 +7,8 @@ import (
 	"io"
 	"strings"
 
-	"github.com/thetanil/osif/osif"
-	"github.com/thetanil/osif/osifmeta"
+	"github.com/thetanil/osif/v2/osif"
+	"github.com/thetanil/osif/v2/osifmeta"
 )
 
 // maxListed is how many instrument ids a summary names.

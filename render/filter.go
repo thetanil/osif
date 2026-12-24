@@ -3,7 +3,7 @@ package render
 import (
 	"math"
 
-	"github.com/thetanil/osif/osifmeta"
+	"github.com/thetanil/osif/v2/osifmeta"
 )
 
 // MaxFilterQ is the Q of the filter's resonant stage at a resonance of 1.

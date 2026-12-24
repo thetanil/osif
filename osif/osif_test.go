@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/thetanil/osif/internal/flacfile"
-	"github.com/thetanil/osif/osifmeta"
+	"github.com/thetanil/osif/v2/internal/flacfile"
+	"github.com/thetanil/osif/v2/osifmeta"
 )
 
 func sine(n int, rate, hz float64, amp float64) []int32 {

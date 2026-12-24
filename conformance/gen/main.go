@@ -12,8 +12,8 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/thetanil/osif/conformance"
-	"github.com/thetanil/osif/osif"
+	"github.com/thetanil/osif/v2/conformance"
+	"github.com/thetanil/osif/v2/osif"
 )
 
 func main() {

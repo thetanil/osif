@@ -3,8 +3,8 @@ package render
 import (
 	"math"
 
-	"github.com/thetanil/osif/osifmeta"
-	"github.com/thetanil/osif/rng"
+	"github.com/thetanil/osif/v2/osifmeta"
+	"github.com/thetanil/osif/v2/rng"
 )
 
 // modulator evaluates one modulator of one voice. Every value is a pure

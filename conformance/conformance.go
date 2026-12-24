@@ -21,9 +21,9 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/thetanil/osif/osif"
-	"github.com/thetanil/osif/osifmeta"
-	"github.com/thetanil/osif/render"
+	"github.com/thetanil/osif/v2/osif"
+	"github.com/thetanil/osif/v2/osifmeta"
+	"github.com/thetanil/osif/v2/render"
 )
 
 // Manifest is the contents of cases.json.

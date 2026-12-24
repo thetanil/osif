@@ -14,8 +14,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/thetanil/osif/docrules"
-	"github.com/thetanil/osif/internal/flacfile"
+	"github.com/thetanil/osif/v2/docrules"
+	"github.com/thetanil/osif/v2/internal/flacfile"
 )
 
 // AppID is the FLAC application ID "OSIF" (0x4F534946).

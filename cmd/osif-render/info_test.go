@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/thetanil/osif/osifmeta"
+	"github.com/thetanil/osif/v2/osifmeta"
 )
 
 func TestPrintInfo(t *testing.T) {

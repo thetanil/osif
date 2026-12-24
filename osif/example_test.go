@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"log"
 
-	"github.com/thetanil/osif/osif"
-	"github.com/thetanil/osif/osifmeta"
+	"github.com/thetanil/osif/v2/osif"
+	"github.com/thetanil/osif/v2/osifmeta"
 )
 
 // Read a file, with its audio decoded and checked, and look up an instrument.

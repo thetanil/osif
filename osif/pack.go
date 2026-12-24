@@ -5,8 +5,8 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/thetanil/osif/osifmeta"
-	"github.com/thetanil/osif/wav"
+	"github.com/thetanil/osif/v2/osifmeta"
+	"github.com/thetanil/osif/v2/wav"
 )
 
 // Pack makes an OSIF file from audio and a JSON document, and returns its

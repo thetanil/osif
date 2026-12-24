@@ -12,7 +12,7 @@ import (
 	"fmt"
 	"math"
 
-	"github.com/thetanil/osif/docrules"
+	"github.com/thetanil/osif/v2/docrules"
 )
 
 // The values of the document's enumerations. The fields that hold them are

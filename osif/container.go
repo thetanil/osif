@@ -10,7 +10,7 @@ import (
 	"os"
 
 	"github.com/mewkiz/flac/frame"
-	"github.com/thetanil/osif/osifmeta"
+	"github.com/thetanil/osif/v2/osifmeta"
 )
 
 // File is a decoded OSIF file.

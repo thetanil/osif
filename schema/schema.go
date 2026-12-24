@@ -19,7 +19,7 @@ import (
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
 	"github.com/santhosh-tekuri/jsonschema/v6/kind"
-	"github.com/thetanil/osif/docrules"
+	"github.com/thetanil/osif/v2/docrules"
 	"golang.org/x/text/language"
 	"golang.org/x/text/message"
 )

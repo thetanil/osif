@@ -34,9 +34,9 @@ import (
 
 	"github.com/mewkiz/flac"
 	"github.com/mewkiz/flac/meta"
-	"github.com/thetanil/osif/docrules"
-	"github.com/thetanil/osif/osifmeta"
-	"github.com/thetanil/osif/schema"
+	"github.com/thetanil/osif/v2/docrules"
+	"github.com/thetanil/osif/v2/osifmeta"
+	"github.com/thetanil/osif/v2/schema"
 )
 
 func main() {

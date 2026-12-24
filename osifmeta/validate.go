@@ -8,7 +8,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/thetanil/osif/docrules"
+	"github.com/thetanil/osif/v2/docrules"
 )
 
 var idPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)

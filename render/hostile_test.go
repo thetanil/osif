@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/thetanil/osif/osif"
+	"github.com/thetanil/osif/v2/osif"
 )
 
 // hostileFile packs a short file with one region and one instrument.

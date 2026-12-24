@@ -17,8 +17,8 @@ import (
 	"math"
 	"sort"
 
-	"github.com/thetanil/osif/osif"
-	"github.com/thetanil/osif/osifmeta"
+	"github.com/thetanil/osif/v2/osif"
+	"github.com/thetanil/osif/v2/osifmeta"
 )
 
 // Note is one note to render. Times are in seconds.

@@ -9,9 +9,9 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/thetanil/osif/osif"
-	"github.com/thetanil/osif/osifmeta"
-	"github.com/thetanil/osif/rng"
+	"github.com/thetanil/osif/v2/osif"
+	"github.com/thetanil/osif/v2/osifmeta"
+	"github.com/thetanil/osif/v2/rng"
 )
 
 // tolerance is the largest absolute difference allowed between a rendered

@@ -6,8 +6,8 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/thetanil/osif/osif"
-	"github.com/thetanil/osif/osifmeta"
+	"github.com/thetanil/osif/v2/osif"
+	"github.com/thetanil/osif/v2/osifmeta"
 )
 
 const dcRate = 48000

@@ -3,7 +3,7 @@ package render
 import (
 	"testing"
 
-	"github.com/thetanil/osif/osif"
+	"github.com/thetanil/osif/v2/osif"
 )
 
 // TestExampleFile reads the example in examples/tone and renders it.

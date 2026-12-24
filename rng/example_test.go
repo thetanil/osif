@@ -3,7 +3,7 @@ package rng_test
 import (
 	"fmt"
 
-	"github.com/thetanil/osif/rng"
+	"github.com/thetanil/osif/v2/rng"
 )
 
 // The second test vector of section 9.7: seed 42, the first note, the first

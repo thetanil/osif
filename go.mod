@@ -1,4 +1,4 @@
-module github.com/thetanil/osif
+module github.com/thetanil/osif/v2
 
 go 1.24.7
 

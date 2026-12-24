@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/thetanil/osif/osifmeta"
+	"github.com/thetanil/osif/v2/osifmeta"
 )
 
 func TestExamplesPass(t *testing.T) {
