@@ -6,7 +6,8 @@ import (
 	"fmt"
 	"log"
 
-	"github.com/thetanil/osif/osif"
+	"github.com/thetanil/osif/v2/osif"
+	"github.com/thetanil/osif/v2/osifmeta"
 )
 
 // Read a file, with its audio decoded and checked, and look up an instrument.
@@ -31,7 +32,7 @@ func ExampleReadFile() {
 // ReadInfoFile reads only the header, so listing a library does not decode
 // its audio.
 func ExampleReadInfoFile() {
-	info, err := osif.ReadInfoFile("../examples/break/break.osif.flac")
+	info, err := osifmeta.ReadInfoFile("../examples/break/break.osif.flac")
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -46,7 +47,7 @@ func ExampleReadInfoFile() {
 // An instrument that requires an extension the caller does not implement is
 // skipped, and the rest of the file stays usable.
 func ExampleDocument_Instrument() {
-	doc, err := osif.ParseDocument([]byte(`{
+	doc, err := osifmeta.ParseDocument([]byte(`{
 		"format": "OSIF", "version": "1.0.4",
 		"audio": {"sampleRate": 44100, "channels": 1, "bitsPerSample": 16, "frames": 100, "md5": "9e107d9d372bb6826bd81d3542a419d6"},
 		"regions": [{"id": "a", "start": 0, "end": 100}],
@@ -59,7 +60,7 @@ func ExampleDocument_Instrument() {
 	}
 	for _, id := range []string{"plain", "grains"} {
 		_, err := doc.Instrument(id, nil)
-		fmt.Println(id, errors.Is(err, osif.ErrSkipped))
+		fmt.Println(id, errors.Is(err, osifmeta.ErrSkipped))
 	}
 	// Output:
 	// plain false
@@ -84,7 +85,7 @@ func ExamplePack() {
 		log.Fatal(err)
 	}
 	// file is ready to write to disk as kit.osif.flac.
-	info, err := osif.ReadInfo(bytes.NewReader(file))
+	info, err := osifmeta.ReadInfo(bytes.NewReader(file))
 	if err != nil {
 		log.Fatal(err)
 	}

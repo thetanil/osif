@@ -9,8 +9,8 @@ import (
 	"io"
 	"unicode/utf8"
 
-	"github.com/thetanil/osif/docrules"
-	"github.com/thetanil/osif/internal/flacfile"
+	"github.com/thetanil/osif/v2/docrules"
+	"github.com/thetanil/osif/v2/internal/flacfile"
 )
 
 // osifBlock returns the application block that stores doc.
@@ -119,7 +119,7 @@ func PackFLAC(data, doc []byte) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	frames, err := flacfile.ScanFrames(audio, a.Frames)
+	frames, err := flacfile.ScanFrames(audio, uint64(a.Frames))
 	if err != nil {
 		return nil, err
 	}

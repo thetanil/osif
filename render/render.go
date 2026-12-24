@@ -1,5 +1,5 @@
 // Package render is the OSIF reference renderer (section 11): it renders notes
-// played on one instrument offline to PCM. It is a full player of version 1.0:
+// played on one instrument offline to PCM. It is a full player of version 2.0:
 // it implements the core and every feature of section 4.
 //
 // Its audio output is informative. Interpolation, resampling, the pan law and
@@ -17,7 +17,8 @@ import (
 	"math"
 	"sort"
 
-	"github.com/thetanil/osif/osif"
+	"github.com/thetanil/osif/v2/osif"
+	"github.com/thetanil/osif/v2/osifmeta"
 )
 
 // Note is one note to render. Times are in seconds.
@@ -53,7 +54,7 @@ type Result struct {
 	Channels [][]float64
 	// Ignored lists features that were not rendered, each as a JSON Pointer
 	// into the document with a reason. The renderer implements every feature
-	// of version 1.0, so it is empty; it is kept so that the test vectors
+	// of version 2.0, so it is empty; it is kept so that the test vectors
 	// keep their shape.
 	Ignored []Ignored
 	Trace   *Trace
@@ -153,12 +154,12 @@ func (m *rtMod) localT(t float64) float64 {
 type voice struct {
 	noteIndex uint32
 	note      Note
-	region    *osif.Region
+	region    *osifmeta.Region
 	regLen    int64
-	loop      *osif.Loop // the loop playing now: sustainLoop until note-off, then loop
-	inSustain bool       // playing in the region's sustain loop
-	start     int64      // output sample of note-on
-	offAt     int64      // output sample of note-off
+	loop      *osifmeta.Loop // the loop playing now: sustainLoop until note-off, then loop
+	inSustain bool           // playing in the region's sustain loop
+	start     int64          // output sample of note-on
+	offAt     int64          // output sample of note-off
 	keyHz     float64
 	velFactor float64 // velocity scaling of volume (section 7)
 	ratio     float64 // key ratio before pitch modulation
@@ -186,16 +187,16 @@ type voice struct {
 
 type renderer struct {
 	f         *osif.File
-	inst      *osif.Instrument
+	inst      *osifmeta.Instrument
 	instPath  string
 	bpm       float64
 	outRate   float64
-	fadeout   float64      // seconds; 0 means none
-	declick   float64      // Declick in output samples, or 0 with Options.NoDeclick
-	smooth    float64      // coefficient of each gain filter: 1 means no smoothing
-	centsSlew float64      // largest change of pitch in one sample, in cents
-	filter    *osif.Filter // nil when the instrument has none, or it is off
-	tuning    *osif.Tuning
+	fadeout   float64          // seconds; 0 means none
+	declick   float64          // Declick in output samples, or 0 with Options.NoDeclick
+	smooth    float64          // coefficient of each gain filter: 1 means no smoothing
+	centsSlew float64          // largest change of pitch in one sample, in cents
+	filter    *osifmeta.Filter // nil when the instrument has none, or it is off
+	tuning    *osifmeta.Tuning
 	opt       Options
 }
 
@@ -204,7 +205,7 @@ type renderer struct {
 //
 // f must come from osif.Read or osif.ReadFile, which validate it. Render
 // relies on that and does not check the document again. It returns
-// osif.ErrSkipped for an instrument that requires an extension or a feature of
+// osifmeta.ErrSkipped for an instrument that requires an extension or a feature of
 // a later version, and an error for a note that is out of range.
 //
 // A file is untrusted input, and Render treats it so: no document that
@@ -253,8 +254,8 @@ func Render(f *osif.File, instrumentID string, notes []Note, opt Options) (*Resu
 	if opt.NoDeclick {
 		r.declick, r.smooth, r.centsSlew = 0, 1, math.Inf(1)
 	}
-	if inst.Voice != nil && inst.Voice.Fadeout != nil {
-		r.fadeout = inst.Voice.Fadeout.Sec(r.bpm)
+	if inst.Voice != nil && inst.Voice.FadeOut != nil {
+		r.fadeout = inst.Voice.FadeOut.SecondsAt(r.bpm)
 	}
 	for _, n := range notes {
 		if n.Key < 0 || n.Key > 127 {
@@ -271,12 +272,10 @@ func Render(f *osif.File, instrumentID string, notes []Note, opt Options) (*Resu
 			return nil, fmt.Errorf("the render would be longer than %d frames", int64(MaxFrames))
 		}
 	}
-	if r.filter, err = inst.FilterSettings(); err != nil {
-		return nil, err
+	if inst.Filter.Active() {
+		r.filter = inst.Filter
 	}
-	if r.tuning, err = inst.TuningSettings(); err != nil {
-		return nil, err
-	}
+	r.tuning = inst.Tuning
 	res := &Result{SampleRate: opt.SampleRate}
 	if opt.TraceRate > 0 {
 		res.Trace = r.newTrace()
@@ -319,7 +318,7 @@ func (r *renderer) run(notes []Note, tr *Trace) [][]float64 {
 			n := notes[ons[next].note]
 			off := int64(math.Round((n.Start + n.Duration) * r.outRate))
 			if v := r.newVoice(n, noteIndex, i, off); v != nil {
-				if limit := r.inst.MaxVoices(); limit > 0 {
+				if limit := r.inst.MaxVoicesOrDefault(); limit > 0 {
 					live := active[:0]
 					n := 0 // voices that count toward the limit
 					for _, a := range active {
@@ -394,13 +393,13 @@ func (r *renderer) newVoice(n Note, noteIndex uint32, at, off int64) *voice {
 	if reg.SustainLoop != nil && !reg.OneShot {
 		v.loop, v.inSustain = reg.SustainLoop, true
 	}
-	a := r.inst.VelocityAmount()
+	a := r.inst.VelocityAmountOrDefault()
 	v.velFactor = 1 - a + a*n.Velocity
 	if reg.OneShot {
 		v.offAt = -1 // one-shot regions ignore note-off
 	}
 	v.ratio = 1
-	if reg.IsPitched() {
+	if reg.PitchedOrDefault() {
 		v.ratio = v.keyHz / reg.RootHz()
 	}
 	v.baseStep = v.ratio * float64(r.f.SampleRate) / r.outRate
@@ -419,7 +418,7 @@ func (r *renderer) newVoice(n Note, noteIndex uint32, at, off int64) *voice {
 		case "adsr":
 			rt = newADSR(m, r.bpm, reg.OneShot)
 		case "lfo":
-			rt = newLFO(m, r.bpm, osif.UnipolarTarget(m.Target), transport, seed, noteIndex, uint32(mi))
+			rt = newLFO(m, r.bpm, osifmeta.UnipolarTarget(m.Target), transport, seed, noteIndex, uint32(mi))
 		case "tracking":
 			rt = newTracking(m, n)
 		case "random":

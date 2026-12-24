@@ -3,7 +3,7 @@ package docrules_test
 import (
 	"fmt"
 
-	"github.com/thetanil/osif/docrules"
+	"github.com/thetanil/osif/v2/docrules"
 )
 
 // Check reports every broken rule with a JSON Pointer to where it is.

@@ -5,8 +5,8 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/thetanil/osif/osifmeta"
-	"github.com/thetanil/osif/wav"
+	"github.com/thetanil/osif/v2/osifmeta"
+	"github.com/thetanil/osif/v2/wav"
 )
 
 // Pack makes an OSIF file from audio and a JSON document, and returns its
@@ -36,7 +36,7 @@ func Pack(audio, doc []byte) ([]byte, error) {
 		if err != nil {
 			return nil, err
 		}
-		if audio, err = EncodePCM(pcm.Samples, uint32(pcm.SampleRate), pcm.BitsPerSample); err != nil {
+		if audio, err = EncodePCM(pcm.Samples, pcm.SampleRate, pcm.BitsPerSample); err != nil {
 			return nil, err
 		}
 	}

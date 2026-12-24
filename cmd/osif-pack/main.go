@@ -19,7 +19,8 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/thetanil/osif/osif"
+	"github.com/thetanil/osif/v2/osif"
+	"github.com/thetanil/osif/v2/osifmeta"
 )
 
 func main() {
@@ -50,7 +51,7 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	info, err := osif.ReadInfo(bytes.NewReader(file))
+	info, err := osifmeta.ReadInfo(bytes.NewReader(file))
 	if err != nil {
 		return err
 	}

@@ -15,13 +15,13 @@ import (
 // total sample count and MD5 signature set. It compresses the audio with FLAC's
 // fixed predictors only, so other encoders, such as libFLAC, usually make
 // smaller files.
-func EncodePCM(samples [][]int32, sampleRate uint32, bitsPerSample int) ([]byte, error) {
+func EncodePCM(samples [][]int32, sampleRate, bitsPerSample int) ([]byte, error) {
 	nch := len(samples)
 	if nch < 1 || nch > 2 {
 		return nil, fmt.Errorf("need 1 or 2 channels, got %d", nch)
 	}
 	// Larger values do not fit their STREAMINFO fields and would be cut short.
-	if sampleRate == 0 || sampleRate >= 1<<20 {
+	if sampleRate <= 0 || sampleRate >= 1<<20 {
 		return nil, fmt.Errorf("sample rate must be 1 to %d, got %d", 1<<20-1, sampleRate)
 	}
 	if bitsPerSample < 4 || bitsPerSample > 32 {
@@ -37,7 +37,7 @@ func EncodePCM(samples [][]int32, sampleRate uint32, bitsPerSample int) ([]byte,
 	info := &meta.StreamInfo{
 		BlockSizeMin:  block,
 		BlockSizeMax:  block,
-		SampleRate:    sampleRate,
+		SampleRate:    uint32(sampleRate),
 		NChannels:     uint8(nch),
 		BitsPerSample: uint8(bitsPerSample),
 	}
@@ -55,7 +55,7 @@ func EncodePCM(samples [][]int32, sampleRate uint32, bitsPerSample int) ([]byte,
 		fr := &frame.Frame{Header: frame.Header{
 			HasFixedBlockSize: true,
 			BlockSize:         uint16(end - off),
-			SampleRate:        sampleRate,
+			SampleRate:        uint32(sampleRate),
 			Channels:          chans,
 			BitsPerSample:     uint8(bitsPerSample),
 		}}

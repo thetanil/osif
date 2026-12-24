@@ -10,10 +10,10 @@ import (
 	"testing"
 
 	"github.com/mewkiz/flac/frame"
-	"github.com/thetanil/osif/docrules"
-	"github.com/thetanil/osif/internal/flacfile"
-	"github.com/thetanil/osif/osifmeta"
-	"github.com/thetanil/osif/wav"
+	"github.com/thetanil/osif/v2/docrules"
+	"github.com/thetanil/osif/v2/internal/flacfile"
+	"github.com/thetanil/osif/v2/osifmeta"
+	"github.com/thetanil/osif/v2/wav"
 )
 
 const packDoc = `{"x-unknown":{"big":12345678901234567890},
@@ -113,7 +113,7 @@ func TestPackFLAC(t *testing.T) {
 		t.Fatal(err)
 	}
 	blocks, audio := mustSplit(t, tone)
-	info, err := ReadInfo(bytes.NewReader(tone))
+	info, err := osifmeta.ReadInfo(bytes.NewReader(tone))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -247,7 +247,7 @@ func TestPackKeepsDocumentVersion(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	info, err := ReadInfo(bytes.NewReader(data))
+	info, err := osifmeta.ReadInfo(bytes.NewReader(data))
 	if err != nil {
 		t.Fatal(err)
 	}

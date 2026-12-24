@@ -7,8 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/thetanil/osif/osif"
-	"github.com/thetanil/osif/rng"
+	"github.com/thetanil/osif/v2/osif"
+	"github.com/thetanil/osif/v2/osifmeta"
+	"github.com/thetanil/osif/v2/rng"
 )
 
 const rate = 1000
@@ -17,20 +18,20 @@ const rate = 1000
 // i+1, so the frame a voice plays can be read back from the output.
 func rampFile(t *testing.T, frames int, doc string) *osif.File {
 	t.Helper()
-	d := &osif.Document{}
+	d := &osifmeta.Document{}
 	if err := json.Unmarshal([]byte(doc), d); err != nil {
 		t.Fatal(err)
 	}
-	d.Format, d.Version = "OSIF", "0.1.0"
-	d.Audio = osif.Audio{SampleRate: rate, Channels: 1, BitsPerSample: 16, Frames: uint64(frames)}
-	if err := osif.Validate(d); err != nil {
+	d.Format, d.Version = "OSIF", osifmeta.DraftVersion
+	d.Audio = osifmeta.Audio{SampleRate: rate, Channels: 1, BitsPerSample: 16, Frames: int64(frames)}
+	if err := osifmeta.Validate(d); err != nil {
 		t.Fatal(err)
 	}
 	s := make([]int32, frames)
 	for i := range s {
 		s[i] = int32(i + 1)
 	}
-	return &osif.File{Doc: d, SampleRate: rate, Channels: 1, BitsPerSample: 16, Frames: int64(frames), Samples: [][]int32{s}}
+	return &osif.File{Info: osifmeta.Info{Doc: d, Audio: d.Audio}, Samples: [][]int32{s}}
 }
 
 // played converts output samples back to the frame numbers that produced them.
@@ -234,7 +235,7 @@ func TestPointEnvelopeLoops(t *testing.T) {
 	mods := `,"modulators":[{"id":"env","type":"points","target":"pan","amount":1,
 	"points":[{"time":{"beats":[0,1]},"value":0},{"time":{"beats":[1,1]},"value":1},{"time":{"beats":[2,1]},"value":-1},{"time":{"beats":[3,1]},"value":0}],
 	"sustain":[1,2],"loop":[2,3]}]`
-	f := rampFile(t, 20000, doc(`{"id":"r","start":0,"end":20000}`, `{"fadeout":{"seconds":10}}`, mods))
+	f := rampFile(t, 20000, doc(`{"id":"r","start":0,"end":20000}`, `{"fadeOut":{"seconds":10}}`, mods))
 	// 60 BPM: one beat is one second. The note is released at 4.5 s.
 	res := render(t, f, []Note{note(0, 4.5)}, Options{Tempo: 60, TraceRate: 4, MaxTail: 3})
 	v := res.Trace.Voices[0]
@@ -266,7 +267,7 @@ func TestOneShotRunsEnvelopeToEnd(t *testing.T) {
 }
 
 func TestFadeout(t *testing.T) {
-	f := rampFile(t, 2000, doc(`{"id":"r","start":0,"end":2000}`, `{"fadeout":{"seconds":0.1}}`, ""))
+	f := rampFile(t, 2000, doc(`{"id":"r","start":0,"end":2000}`, `{"fadeOut":{"seconds":0.1}}`, ""))
 	res := render(t, f, []Note{note(0, 0.2)}, Options{TraceRate: 100})
 	v := res.Trace.Voices[0]
 	if got := v.Points[25].Volume; math.Abs(got-0.5) > 1e-9 {
@@ -346,7 +347,7 @@ func TestOnceAndFreeLFO(t *testing.T) {
 }
 
 // traceAt returns the control values of voice v at sec, for a 100 Hz trace.
-func traceAt(v *VoiceTrace, sec float64) TracePt { return v.Points[int(math.Round(sec*100))] }
+func traceAt(v *VoiceTrace, sec float64) TracePoint { return v.Points[int(math.Round(sec*100))] }
 
 func near(t *testing.T, name string, got, want float64) {
 	t.Helper()
@@ -459,7 +460,7 @@ func TestEnvelopeOnPan(t *testing.T) {
 		{"id":"x","type":"ahd","target":"pitch","amount":100,
 		"attack":{"seconds":0},"hold":{"seconds":0},"decay":{"seconds":1}}]`
 	f := rampFile(t, 2000, `{"regions":[{"id":"r","start":0,"end":2000,"pan":0.2}],
-		"instruments":[{"id":"i","keymap":[{"keys":[0,127],"region":"r"}],"voice":{"fadeout":{"seconds":0.1}}`+mods+`}]}`)
+		"instruments":[{"id":"i","keymap":[{"keys":[0,127],"region":"r"}],"voice":{"fadeOut":{"seconds":0.1}}`+mods+`}]}`)
 	res := render(t, f, []Note{note(0, 0.5)}, Options{TraceRate: 100})
 	if len(res.Ignored) != 0 {
 		t.Fatalf("ignored: %+v", res.Ignored)

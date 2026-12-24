@@ -4,14 +4,14 @@ import (
 	"bytes"
 	"encoding/binary"
 	"encoding/json"
-	"errors"
 	"math"
 	"reflect"
 	"slices"
 	"strings"
 	"testing"
 
-	"github.com/thetanil/osif/internal/flacfile"
+	"github.com/thetanil/osif/v2/internal/flacfile"
+	"github.com/thetanil/osif/v2/osifmeta"
 )
 
 func sine(n int, rate, hz float64, amp float64) []int32 {
@@ -35,7 +35,7 @@ func build(t *testing.T, samples [][]int32, doc string, edit func(map[string]any
 	if err != nil {
 		t.Fatal(err)
 	}
-	a, err := StreamInfoAudio(flac)
+	a, err := osifmeta.StreamInfoAudio(flac)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -48,7 +48,7 @@ func build(t *testing.T, samples [][]int32, doc string, edit func(map[string]any
 		edit(m)
 	}
 	b, _ := json.Marshal(m)
-	out, err := Embed(flac, b)
+	out, err := osifmeta.Embed(flac, b)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -74,7 +74,7 @@ func TestRoundTrip(t *testing.T) {
 		t.Fatalf("document: %+v", f.Doc)
 	}
 	// Embedding again replaces the OSIF block rather than adding one.
-	again, err := Embed(data, f.RawDoc)
+	again, err := osifmeta.Embed(data, f.RawDoc)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -94,13 +94,13 @@ func TestEightAndTwentyFourBit(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		a, err := StreamInfoAudio(flac)
+		a, err := osifmeta.StreamInfoAudio(flac)
 		if err != nil {
 			t.Fatal(err)
 		}
 		doc := map[string]any{"format": "OSIF", "version": "0.1.0", "audio": a, "regions": []any{}, "instruments": []any{}}
 		b, _ := json.Marshal(doc)
-		data, _ := Embed(flac, b)
+		data, _ := osifmeta.Embed(flac, b)
 		f, err := Read(bytes.NewReader(data))
 		if err != nil {
 			t.Fatalf("%d-bit: %v", bits, err)
@@ -143,7 +143,7 @@ func TestShortLastBlock(t *testing.T) {
 	}
 }
 
-// TestReadInfo checks that ReadInfo needs only the header, and agrees with
+// TestReadInfo checks that osifmeta.ReadInfo needs only the header, and agrees with
 // Read on what the header says.
 func TestReadInfo(t *testing.T) {
 	data := build(t, [][]int32{sine(100000, 44100, 440, 0.5)}, testDoc, nil)
@@ -157,27 +157,25 @@ func TestReadInfo(t *testing.T) {
 	}
 	header := data[:len(data)-len(audio)]
 
-	// A stream cut right after the header has all ReadInfo needs, and Read
+	// A stream cut right after the header has all osifmeta.ReadInfo needs, and Read
 	// rejects it.
-	info, err := ReadInfo(bytes.NewReader(header))
+	info, err := osifmeta.ReadInfo(bytes.NewReader(header))
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := &Info{Doc: f.Doc, RawDoc: f.RawDoc, SampleRate: f.SampleRate, Channels: f.Channels,
-		BitsPerSample: f.BitsPerSample, Frames: f.Frames, MD5: f.MD5}
-	if !reflect.DeepEqual(info, want) {
+	if want := &f.Info; !reflect.DeepEqual(info, want) {
 		t.Errorf("got  %+v\nwant %+v", info, want)
 	}
 	if _, err := Read(bytes.NewReader(header)); err == nil {
 		t.Error("Read accepted a stream with no audio")
 	}
-	if _, err := ReadInfo(bytes.NewReader(header[:len(header)-1])); err == nil {
+	if _, err := osifmeta.ReadInfo(bytes.NewReader(header[:len(header)-1])); err == nil {
 		t.Error("ReadInfo accepted a cut header")
 	}
 
 	// It leaves the audio unread, apart from what its buffer holds.
 	r := bytes.NewReader(data)
-	if _, err := ReadInfo(r); err != nil {
+	if _, err := osifmeta.ReadInfo(r); err != nil {
 		t.Fatal(err)
 	}
 	if read := len(data) - r.Len(); read > len(header)+4096 {
@@ -192,14 +190,14 @@ func TestReaderRejects(t *testing.T) {
 		edit func(map[string]any)
 		want string
 	}{
-		{"frames mismatch", func(m map[string]any) { a := m["audio"].(Audio); a.Frames++; m["audio"] = a }, "frames"},
+		{"frames mismatch", func(m map[string]any) { a := m["audio"].(osifmeta.Audio); a.Frames++; m["audio"] = a }, "frames"},
 		{"md5 mismatch", func(m map[string]any) {
-			a := m["audio"].(Audio)
+			a := m["audio"].(osifmeta.Audio)
 			a.MD5 = strings.Repeat("ab", 16)
 			m["audio"] = a
 		}, "md5"},
-		{"rate mismatch", func(m map[string]any) { a := m["audio"].(Audio); a.SampleRate = 48000; m["audio"] = a }, "sampleRate"},
-		{"major version", func(m map[string]any) { m["version"] = "2.0.0" }, "major version 2"},
+		{"rate mismatch", func(m map[string]any) { a := m["audio"].(osifmeta.Audio); a.SampleRate = 48000; m["audio"] = a }, "sampleRate"},
+		{"major version", func(m map[string]any) { m["version"] = "3.0.0" }, "major version 3"},
 		{"a draft other than 0.1.0", func(m map[string]any) { m["version"] = "0.2.0" }, "major version 0"},
 		{"bad format", func(m map[string]any) { m["format"] = "XI" }, "format"},
 		{"region past end", func(m map[string]any) {
@@ -283,45 +281,9 @@ func TestReaderRejects(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: got %v, want error containing %q", c.name, err, c.want)
 		}
-		if _, infoErr := ReadInfo(bytes.NewReader(data)); infoErr == nil || err != nil && infoErr.Error() != err.Error() {
-			t.Errorf("%s: ReadInfo got %v, Read got %v", c.name, infoErr, err)
+		if _, infoErr := osifmeta.ReadInfo(bytes.NewReader(data)); infoErr == nil || err != nil && infoErr.Error() != err.Error() {
+			t.Errorf("%s: osifmeta.ReadInfo got %v, Read got %v", c.name, infoErr, err)
 		}
-	}
-}
-
-// TestValidateDocument checks that Validate, called on a document built in
-// code, runs the docrules checks as well as its own.
-func TestValidateDocument(t *testing.T) {
-	doc := &Document{
-		Format: "OSIF", Version: "0.1.0",
-		Audio: Audio{SampleRate: 44100, Channels: 1, BitsPerSample: 16, Frames: 100},
-		Regions: []Region{
-			{ID: "a", Start: 0, End: 50},
-			{ID: "b", Start: 50, End: 200, Pan: 2},
-		},
-		Instruments: []Instrument{{ID: "i", Keymap: []KeymapEntry{
-			{Keys: [2]int{0, 60}, Region: "a"},
-			{Keys: [2]int{60, 127}, Region: "a"},
-		}}},
-	}
-	err := Validate(doc)
-	var ve *ValidationError
-	if !errors.As(err, &ve) {
-		t.Fatalf("got %v, want a ValidationError", err)
-	}
-	for _, want := range []string{
-		"/regions/1/pan",               // osif
-		"/regions/1/end",               // docrules: past audio.frames
-		"/instruments/0/keymap/1/keys", // docrules: overlap
-	} {
-		if !strings.Contains(err.Error(), want) {
-			t.Errorf("missing %s in:\n%v", want, err)
-		}
-	}
-	doc.Regions[1].End, doc.Regions[1].Pan = 100, 0
-	doc.Instruments[0].Keymap[1].Keys[0] = 61
-	if err := Validate(doc); err != nil {
-		t.Fatalf("fixed document: %v", err)
 	}
 }
 
@@ -353,179 +315,8 @@ func TestExactlyOneOSIFBlock(t *testing.T) {
 	if _, err := Read(bytes.NewReader(flac)); err == nil || !strings.Contains(err.Error(), "not an OSIF file") {
 		t.Fatalf("plain FLAC: got %v", err)
 	}
-	if binary.BigEndian.Uint32([]byte("OSIF")) != AppID {
+	if binary.BigEndian.Uint32([]byte("OSIF")) != osifmeta.AppID {
 		t.Fatal("AppID")
-	}
-}
-
-func TestRequires(t *testing.T) {
-	doc := &Document{Instruments: []Instrument{{ID: "g", Requires: []string{"org.example.granular"}}}}
-	if _, err := doc.Instrument("g", nil); !errors.Is(err, ErrSkipped) {
-		t.Fatalf("got %v", err)
-	}
-	if _, err := doc.Instrument("g", map[string]bool{"org.example.granular": true}); err != nil {
-		t.Fatal(err)
-	}
-}
-
-func TestRootAndTime(t *testing.T) {
-	if hz := KeyHz12TET(69, 0); hz != 440 {
-		t.Fatal(hz)
-	}
-	if hz := KeyHz12TET(57, 1200); math.Abs(hz-440) > 1e-9 {
-		t.Fatal(hz)
-	}
-	r := Region{}
-	if math.Abs(r.RootHz()-261.6255653) > 1e-6 {
-		t.Fatal(r.RootHz())
-	}
-	var tv TimeValue
-	if err := json.Unmarshal([]byte(`{"beats":[1,4]}`), &tv); err != nil {
-		t.Fatal(err)
-	}
-	if s := tv.Sec(120); s != 0.125 {
-		t.Fatal(s)
-	}
-	for _, bad := range []string{`{"ms":3}`, `{"beats":[1,0]}`, `{"beats":[1.5,4]}`, `{}`} {
-		if err := json.Unmarshal([]byte(bad), &tv); err == nil {
-			t.Errorf("%s: want error", bad)
-		}
-	}
-}
-
-// TestValidateRenderedFields checks the fields the renderer reads from the
-// filter, the tuning map and tracking and random modulators.
-func TestValidateRenderedFields(t *testing.T) {
-	base := func() *Document {
-		return &Document{
-			Format: "OSIF", Version: "0.1.0",
-			Audio:       Audio{SampleRate: 44100, Channels: 1, BitsPerSample: 16, Frames: 100},
-			Regions:     []Region{{ID: "a", Start: 0, End: 100}},
-			Instruments: []Instrument{{ID: "i", Keymap: []KeymapEntry{{Keys: [2]int{0, 127}, Region: "a"}}}},
-		}
-	}
-	for _, c := range []struct {
-		edit func(in *Instrument)
-		want string // "" means valid
-	}{
-		{func(in *Instrument) {
-			in.Filter = []byte(`{"mode":"lowpass","cutoff":{"hz":800},"resonance":0.5,"slope":24}`)
-		}, ""},
-		{func(in *Instrument) { in.Filter = []byte(`{"mode":"off"}`) }, ""},
-		{func(in *Instrument) { in.Filter = []byte(`{"mode":"lowpass"}`) }, "/filter/cutoff"},
-		// A filter that is off has no effect, and its fields must still be valid.
-		{func(in *Instrument) { in.Filter = []byte(`{"mode":"off","cutoff":{"hz":800},"slope":24}`) }, ""},
-		{func(in *Instrument) { in.Filter = []byte(`{"mode":"off","slope":18}`) }, "/filter/slope"},
-		{func(in *Instrument) { in.Filter = []byte(`{"resonance":2}`) }, "/filter/resonance"},
-		{func(in *Instrument) { in.Filter = []byte(`{"mode":"off","cutoff":{"hz":0}}`) }, "/filter/cutoff"},
-		{func(in *Instrument) { in.Filter = []byte(`{"mode":"comb","cutoff":{"hz":800}}`) }, "/filter/mode"},
-		{func(in *Instrument) { in.Filter = []byte(`{"mode":"notch","cutoff":{"hz":800},"slope":18}`) }, "/filter/slope"},
-		{func(in *Instrument) { in.Filter = []byte(`{"mode":"notch","cutoff":{"hz":800},"resonance":2}`) }, "/filter/resonance"},
-		{func(in *Instrument) { in.Tuning = []byte(`{"referenceHz":432,"frequencies":[{"key":60,"hz":256}]}`) }, ""},
-		{func(in *Instrument) { in.Tuning = []byte(`{"referenceHz":0}`) }, "/tuning/referenceHz"},
-		{func(in *Instrument) { in.Tuning = []byte(`{"frequencies":[{"key":128,"hz":256}]}`) }, "/tuning/frequencies/0/key"},
-		{func(in *Instrument) {
-			in.Modulators = []Modulator{{ID: "m", Type: "random", Target: "volume", Amount: 1, Out: &[2]float64{-1, 1}}}
-		}, "/modulators/0/out/0"},
-		{func(in *Instrument) {
-			in.Modulators = []Modulator{{ID: "m", Type: "random", Target: "pan", Amount: 1, Out: &[2]float64{-1, 1}}}
-		}, ""},
-		{func(in *Instrument) {
-			in.Modulators = []Modulator{{ID: "m", Type: "tracking", Target: "pitch", Amount: 1, Out: &[2]float64{0, 1}}}
-		}, "/modulators/0/source"},
-		// The range of amount and of point values follows the target.
-		{func(in *Instrument) {
-			in.Modulators = []Modulator{{ID: "m", Type: "random", Target: "volume", Amount: 1.5, Out: &[2]float64{0, 1}}}
-		}, "/modulators/0/amount"},
-		{func(in *Instrument) {
-			in.Modulators = []Modulator{{ID: "m", Type: "random", Target: "pitch", Amount: -1200, Out: &[2]float64{0, 1}}}
-		}, ""},
-		{func(in *Instrument) {
-			in.Modulators = []Modulator{
-				{ID: "m", Type: "random", Target: "pan", Amount: 1, Out: &[2]float64{0, 1}},
-				{ID: "r", Type: "random", Target: "mod.rate", Of: "m", Amount: 0, Out: &[2]float64{0, 1}},
-			}
-		}, "/modulators/1/amount"},
-		{func(in *Instrument) {
-			zero := 0.0
-			in.Modulators = []Modulator{{ID: "m", Type: "points", Target: "volume", Amount: 1,
-				Points: []Point{{Time: TimeValue{Seconds: &zero}, Value: -0.5}}}}
-		}, "/modulators/0/points/0/value"},
-	} {
-		doc := base()
-		c.edit(&doc.Instruments[0])
-		err := Validate(doc)
-		switch {
-		case c.want == "" && err != nil:
-			t.Errorf("want valid, got %v", err)
-		case c.want != "" && (err == nil || !strings.Contains(err.Error(), "/instruments/0"+c.want)):
-			t.Errorf("want an error at %s, got %v", c.want, err)
-		}
-	}
-}
-
-// TestSkipsLaterFeatureUnchecked reads a document from a later minor version.
-// One instrument requires a feature this version does not define and holds
-// values it does not define either. The reader skips that instrument without
-// checking it, loads the rest, and keeps the instrument as stored (section 4).
-func TestSkipsLaterFeatureUnchecked(t *testing.T) {
-	later := `{"id":"new","requires":["osif.grain"],"keymap":"all","volume":7,` +
-		`"modulators":[{"id":"m","type":"grain","target":"position","rate":"fast"}]}`
-	raw := `{"format":"OSIF","version":"1.1.0",` +
-		`"audio":{"sampleRate":44100,"channels":1,"bitsPerSample":16,"frames":100,"md5":"9e107d9d372bb6826bd81d3542a419d6"},` +
-		`"regions":[{"id":"a","start":0,"end":100}],` +
-		`"instruments":[{"id":"old","keymap":[{"keys":[0,127],"region":"a"}]},` + later + `]}`
-	doc, err := ParseDocument([]byte(raw))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := Validate(doc); err != nil {
-		t.Fatalf("want the file to load, got %v", err)
-	}
-	if _, err := doc.Instrument("old", nil); err != nil {
-		t.Fatal(err)
-	}
-	// Even a caller that claims the name cannot load it: the reader does not
-	// know what the feature means.
-	if _, err := doc.Instrument("new", map[string]bool{"osif.grain": true}); !errors.Is(err, ErrSkipped) {
-		t.Fatalf("want the instrument skipped, got %v", err)
-	}
-	out, err := json.Marshal(doc)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(string(out), later) {
-		t.Errorf("the skipped instrument was not kept as stored:\n%s", out)
-	}
-
-	// The same values without the later feature are errors, as before.
-	bad := strings.Replace(raw, `"requires":["osif.grain"],`, "", 1)
-	if doc, err := ParseDocument([]byte(bad)); err == nil {
-		if err := Validate(doc); err == nil {
-			t.Error("want the unknown values rejected when no later feature is required")
-		}
-	}
-	// An extension does not switch the checks off: its data lives under
-	// extensions, and every other field follows this version.
-	ext := strings.Replace(raw, "osif.grain", "org.example.grain", 1)
-	if doc, err := ParseDocument([]byte(ext)); err == nil {
-		if err := Validate(doc); err == nil {
-			t.Error("want the unknown values rejected in an instrument that requires only an extension")
-		}
-	}
-	// A skipped instrument still needs a valid, unique id, and regions are
-	// always checked.
-	dup := strings.Replace(raw, `"id":"new"`, `"id":"old"`, 1)
-	if doc, err := ParseDocument([]byte(dup)); err == nil {
-		if err := Validate(doc); err == nil || !strings.Contains(err.Error(), "duplicate instrument id") {
-			t.Errorf("want a duplicate id reported, got %v", err)
-		}
-	}
-	region := strings.Replace(raw, `"end":100}]`, `"end":100,"loop":{"start":5,"end":2}}]`, 1)
-	if doc, err := ParseDocument([]byte(region)); err == nil {
-		if err := Validate(doc); err == nil {
-			t.Error("want a bad region rejected")
-		}
 	}
 }
 
@@ -541,7 +332,7 @@ func lyingFile(t *testing.T, samples [][]int32, patch func(packed uint64) uint64
 	}
 	const packedAt = 4 + 4 + 10 // after the marker, the block header and ten bytes of STREAMINFO
 	binary.BigEndian.PutUint64(flac[packedAt:], patch(binary.BigEndian.Uint64(flac[packedAt:])))
-	a, err := StreamInfoAudio(flac)
+	a, err := osifmeta.StreamInfoAudio(flac)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -551,7 +342,7 @@ func lyingFile(t *testing.T, samples [][]int32, patch func(packed uint64) uint64
 	}
 	m["audio"] = a
 	doc, _ := json.Marshal(m)
-	out, err := Embed(flac, doc)
+	out, err := osifmeta.Embed(flac, doc)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -583,3 +374,5 @@ func TestReadDistrustsStreamInfo(t *testing.T) {
 		}
 	}
 }
+
+// mustFilter and mustTuning decode the JSON form of a filter and a tuning map.

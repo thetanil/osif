@@ -9,8 +9,9 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/thetanil/osif/osif"
-	"github.com/thetanil/osif/rng"
+	"github.com/thetanil/osif/v2/osif"
+	"github.com/thetanil/osif/v2/osifmeta"
+	"github.com/thetanil/osif/v2/rng"
 )
 
 // tolerance is the largest absolute difference allowed between a rendered
@@ -71,7 +72,7 @@ func TestSynthSource(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := &osif.Document{}
+	want := &osifmeta.Document{}
 	if err := json.Unmarshal(raw, want); err != nil {
 		t.Fatal(err)
 	}

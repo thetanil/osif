@@ -3,7 +3,7 @@ package render
 import (
 	"math"
 
-	"github.com/thetanil/osif/osif"
+	"github.com/thetanil/osif/v2/osifmeta"
 )
 
 // MaxFilterQ is the Q of the filter's resonant stage at a resonance of 1.
@@ -90,7 +90,7 @@ func (r *renderer) filterCoefs(v *voice, cutoff, res float64) (g, k1, k2 float64
 	q := func(q0 float64) float64 { return q0 * math.Pow(MaxFilterQ/q0, fs.res) }
 	f := r.filter
 	switch {
-	case f.Slope != 24:
+	case f.SlopeOrDefault() != 24:
 		return g, 1 / q(butterworthQ), 0
 	case f.Mode == "lowpass" || f.Mode == "highpass":
 		return g, 1 / butterworth4a, 1 / q(butterworth4b)
@@ -101,9 +101,9 @@ func (r *renderer) filterCoefs(v *voice, cutoff, res float64) (g, k1, k2 float64
 }
 
 // process filters one sample of one channel.
-func (fs *filterState) process(x, g, k1, k2 float64, f *osif.Filter) float64 {
+func (fs *filterState) process(x, g, k1, k2 float64, f *osifmeta.Filter) float64 {
 	y := fs.stage[0].tick(x, g, k1, f.Mode)
-	if f.Slope == 24 {
+	if f.SlopeOrDefault() == 24 {
 		y = fs.stage[1].tick(y, g, k2, f.Mode)
 	}
 	return y

@@ -1,6 +1,6 @@
 {
   "format": "OSIF",
-  "version": "1.0.4",
+  "version": "2.0.0",
   "audio": {
     "sampleRate": 44100,
     "channels": 1,
@@ -37,7 +37,7 @@
       "volume": 0.8,
       "pan": 0,
       "keymap": [{ "keys": [0, 59], "region": "low" }, { "keys": [60, 127], "region": "high" }],
-      "voice": { "maxVoices": 0, "fadeout": { "seconds": 0.6 }, "velocityAmount": 0.8 },
+      "voice": { "maxVoices": 0, "fadeOut": { "seconds": 0.6 }, "velocityAmount": 0.8 },
       "filter": { "mode": "lowpass", "cutoff": { "hz": 4000 }, "resonance": 0.1, "slope": 12 },
       "modulators": [
         {

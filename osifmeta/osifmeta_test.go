@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/thetanil/osif/internal/flacfile"
+	"github.com/thetanil/osif/v2/internal/flacfile"
 )
 
 // TestNoCodec checks that programs can import this package without building a
@@ -20,7 +20,7 @@ func TestNoCodec(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, p := range strings.Fields(string(out)) {
-		if !strings.HasPrefix(p, "github.com/thetanil/osif/") {
+		if !strings.HasPrefix(p, "github.com/thetanil/osif/v2/") {
 			t.Errorf("imports %s", p)
 		}
 	}

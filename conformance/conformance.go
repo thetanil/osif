@@ -21,8 +21,9 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/thetanil/osif/osif"
-	"github.com/thetanil/osif/render"
+	"github.com/thetanil/osif/v2/osif"
+	"github.com/thetanil/osif/v2/osifmeta"
+	"github.com/thetanil/osif/v2/render"
 )
 
 // Manifest is the contents of cases.json.
@@ -52,10 +53,10 @@ type Case struct {
 // NoteSpec is a note with times as time values, {"seconds": s} or
 // {"beats": [n, d]}, as in the notes files of osif-render.
 type NoteSpec struct {
-	Key      int             `json:"key"`
-	Velocity *float64        `json:"velocity,omitempty"`
-	Start    osif.TimeValue  `json:"start"`
-	Duration *osif.TimeValue `json:"duration,omitempty"`
+	Key      int                 `json:"key"`
+	Velocity *float64            `json:"velocity,omitempty"`
+	Start    osifmeta.TimeValue  `json:"start"`
+	Duration *osifmeta.TimeValue `json:"duration,omitempty"`
 }
 
 // Expected is the contents of expected/<name>.json.
@@ -128,9 +129,9 @@ func Run(dir string, c Case) (*Expected, error) {
 			vel = *n.Velocity
 		}
 		if n.Duration != nil {
-			dur = n.Duration.Sec(bpm)
+			dur = n.Duration.SecondsAt(bpm)
 		}
-		notes[i] = render.Note{Key: n.Key, Velocity: vel, Start: n.Start.Sec(bpm), Duration: dur}
+		notes[i] = render.Note{Key: n.Key, Velocity: vel, Start: n.Start.SecondsAt(bpm), Duration: dur}
 	}
 	res, err := render.Render(f, inst, notes, render.Options{
 		Tempo: bpm, SampleRate: c.SampleRate, TraceRate: c.ControlRate,

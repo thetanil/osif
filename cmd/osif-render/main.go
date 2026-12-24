@@ -18,9 +18,10 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/thetanil/osif/osif"
-	"github.com/thetanil/osif/render"
-	"github.com/thetanil/osif/wav"
+	"github.com/thetanil/osif/v2/osif"
+	"github.com/thetanil/osif/v2/osifmeta"
+	"github.com/thetanil/osif/v2/render"
+	"github.com/thetanil/osif/v2/wav"
 )
 
 type noteFlags []string
@@ -31,10 +32,10 @@ func (n *noteFlags) Set(s string) error { *n = append(*n, s); return nil }
 // noteJSON is one entry of a notes file. Times use the document's time value
 // form, {"seconds": s} or {"beats": [n, d]}.
 type noteJSON struct {
-	Key      int             `json:"key"`
-	Velocity *float64        `json:"velocity"`
-	Start    osif.TimeValue  `json:"start"`
-	Duration *osif.TimeValue `json:"duration"`
+	Key      int                 `json:"key"`
+	Velocity *float64            `json:"velocity"`
+	Start    osifmeta.TimeValue  `json:"start"`
+	Duration *osifmeta.TimeValue `json:"duration"`
 }
 
 func main() {
@@ -205,9 +206,9 @@ func readNotes(path string, bpm float64) ([]render.Note, error) {
 			vel = *n.Velocity
 		}
 		if n.Duration != nil {
-			dur = n.Duration.Sec(bpm)
+			dur = n.Duration.SecondsAt(bpm)
 		}
-		notes = append(notes, render.Note{Key: n.Key, Velocity: vel, Start: n.Start.Sec(bpm), Duration: dur})
+		notes = append(notes, render.Note{Key: n.Key, Velocity: vel, Start: n.Start.SecondsAt(bpm), Duration: dur})
 	}
 	return notes, nil
 }

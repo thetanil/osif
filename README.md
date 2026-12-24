@@ -1,11 +1,11 @@
 # osif
 Open Sound Instrument Format (OSIF)
 
-The specification is [open_sound_instrument_format_osif_spec_v1.0.md](open_sound_instrument_format_osif_spec_v1.0.md), and the JSON Schema for its document model is in [schema/](schema/).
+The specification is [open_sound_instrument_format_osif_spec_v2.0.md](open_sound_instrument_format_osif_spec_v2.0.md), and the JSON Schema for its document model is in [schema/](schema/).
 
 | Part | Where |
 | --- | --- |
-| Specification | [open_sound_instrument_format_osif_spec_v1.0.md](open_sound_instrument_format_osif_spec_v1.0.md) |
+| Specification | [open_sound_instrument_format_osif_spec_v2.0.md](open_sound_instrument_format_osif_spec_v2.0.md) |
 | JSON Schema for the document | [schema/](schema/) |
 | Validator, with the schema built in | [cmd/osif-validate](cmd/osif-validate/), see [Validating a document](#validating-a-document) |
 | Conformance test vectors | [conformance/](conformance/), see [Conformance test vectors](#conformance-test-vectors) |
@@ -21,7 +21,7 @@ Each folder in [examples/](examples/) holds an OSIF file, its document as JSON, 
 | [break](examples/break/) | A drum break sliced one region per key, a second instrument sharing the slices, and a reversed slice (A.2) |
 | [saw-cycle](examples/saw-cycle/) | A single-cycle waveform with its root at sample rate divided by cycle length (A.3) |
 | [tone](examples/tone/) | A test tone used by the renderer's tests |
-| [core-demos](examples/core-demos/) | One instrument for each audible parameter of version 1.0, the core and the four features above it, with the notes that demonstrate it in `demos.json`. Every release attaches them rendered to Ogg Vorbis, with the instrument file |
+| [core-demos](examples/core-demos/) | One instrument for each audible parameter of version 2.0, the core and the four features above it, with the notes that demonstrate it in `demos.json`. Every release attaches them rendered to Ogg Vorbis, with the instrument file |
 
 The core demos' audio is synthesised by [examples/core-demos/gen](examples/core-demos/gen/). After a change to `core-demos.json`, rebuild the file and render the demos:
 
@@ -116,12 +116,12 @@ In Go, `osif.Pack` does all of this on bytes in memory: `file, err := osif.Pack(
 
 A Go program that encodes its own FLAC, or only needs documents and headers, can import package `osifmeta` instead of `osif`. It has the document types, `ReadInfo`, `Validate`, `Embed` and `PackFLAC`, and builds no FLAC codec into the program. `PackFLAC` does what `osif.Pack` does for a FLAC file and checks the checksum of every FLAC frame, but does not decode the audio to check its MD5 signature.
 
-`-info` reads only each file's header, so it is fast however long the audio is, but it cannot tell whether the audio is damaged or cut short; `-verify` can. It checks the document in both cases. A file it cannot read is reported on standard error and the rest are still read; the exit status is then 1. With several files, `-json` prints one document per line, in the order the files were given. In Go, `osif.ReadInfo` does the same as `-info` and `osif.Read` the same as `-info -verify`.
+`-info` reads only each file's header, so it is fast however long the audio is, but it cannot tell whether the audio is damaged or cut short; `-verify` can. It checks the document in both cases. A file it cannot read is reported on standard error and the rest are still read; the exit status is then 1. With several files, `-json` prints one document per line, in the order the files were given. In Go, `osifmeta.ReadInfo` does the same as `-info` and `osif.Read` the same as `-info -verify`.
 
 ### In a Go program
 
 ```sh
-go get github.com/thetanil/osif
+go get github.com/thetanil/osif/v2
 ```
 
 ```go
@@ -133,6 +133,8 @@ notes := []render.Note{{Key: 36, Velocity: 1, Start: 0, Duration: 0.5}}
 res, err := render.Render(f, "kit", notes, render.Options{})
 ```
 
+The import path ends in `/v2` because version 2 renamed parts of the Go API and two names in the format (`voice.fadeout` is now `fadeOut`, and the tracking source `note` is now `key`). Version 1 files still open: the document types always use the version 2 names, whichever version the file was written in. Version 1 of the module stays at `github.com/thetanil/osif`.
+
 Every public package has runnable examples in its documentation; `go doc -all ./osif` prints them with the rest.
 
 A file is untrusted input. `osif.Read` and `render.Render` return an error for a file that is damaged or invalid, and are tested against files built to crash or stall them: a header that claims more audio than the file holds, frames that disagree with the header, and valid documents that ask for absurd pitches and rates. Memory use follows the audio actually decoded and the length of the render, never a number the file only claims. The renderer's own limits are `render.MaxOctaves` and `render.MaxStep`.
@@ -141,7 +143,7 @@ A file is untrusted input. `osif.Read` and `render.Render` return an error for a
 
 | Package | Contents |
 | --- | --- |
-| `osif` | Reading and decoding files, integrity checks, packing audio and a document into a file. Also offers the names in `osifmeta` that it had before that package existed |
+| `osif` | Reading and decoding files, integrity checks, packing audio and a document into a file. |
 | `osifmeta` | The parts that need no FLAC codec: document types and validation, reading a file's header, packing audio that is already FLAC |
 | `render` | Voices, loops, modulators and mixing |
 | `rng` | The xoshiro128\*\* generator of section 9.7, checked against its test vectors |
@@ -153,7 +155,7 @@ A file is untrusted input. `osif.Read` and `render.Render` return an error for a
 
 ### What it renders
 
-The renderer is a full player of version 1.0: it implements the core and all four features of section 4 (`osif.sustainLoop`, `osif.polyphony`, `osif.filter` and `osif.modulation`). It also reads version 0.1.0 files, the draft before 1.0.
+The renderer is a full player of version 2.0: it implements the core and all four features of section 4 (`osif.sustainLoop`, `osif.polyphony`, `osif.filter` and `osif.modulation`). It also reads version 1 files (1.0.0 to 1.0.4) and version 0.1.0 files, the draft before 1.0, under the version 2 names.
 
 | Area | Rendered |
 | --- | --- |
@@ -161,7 +163,7 @@ The renderer is a full player of version 1.0: it implements the core and all fou
 | Keys | Keymap, and the `tuning` map (`referenceHz` and `frequencies`) |
 | Filter | `lowpass`, `highpass`, `bandpass` and `notch`, at 12 or 24 dB, with `resonance` |
 | Modulators | `points`, `ahd`, `adsr`, `lfo` (all shapes and triggers, `fadeIn`, rates in Hz or beats), `tracking` and `random`, on every target: volume, pan, pitch, cutoff and resonance, and `mod.amount` and `mod.rate` for complex modulators |
-| Voices | `fadeout`, velocity scaling of volume (`velocityAmount`), voice limits (any `maxVoices`) |
+| Voices | `fadeOut`, velocity scaling of volume (`velocityAmount`), voice limits (any `maxVoices`) |
 
 Implementation choices where the specification leaves room:
 

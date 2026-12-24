@@ -12,11 +12,74 @@ import (
 	"fmt"
 	"math"
 
-	"github.com/thetanil/osif/docrules"
+	"github.com/thetanil/osif/v2/docrules"
+)
+
+// The values of the document's enumerations. The fields that hold them are
+// strings, so a value from a later version can be read and reported.
+const (
+	// Modulator.Type (section 9.1).
+	TypePoints   = "points"
+	TypeAHD      = "ahd"
+	TypeADSR     = "adsr"
+	TypeLFO      = "lfo"
+	TypeTracking = "tracking"
+	TypeRandom   = "random"
+
+	// Modulator.Target (section 9.2).
+	TargetVolume    = "volume"
+	TargetPan       = "pan"
+	TargetPitch     = "pitch"
+	TargetCutoff    = "cutoff"
+	TargetResonance = "resonance"
+	TargetModAmount = "mod.amount"
+	TargetModRate   = "mod.rate"
+
+	// Modulator.Shape of an lfo (section 9.5).
+	ShapeSine     = "sine"
+	ShapeTriangle = "triangle"
+	ShapeSquare   = "square"
+	ShapeRampUp   = "rampUp"
+	ShapeRampDown = "rampDown"
+	ShapeRandom   = "random"
+
+	// Modulator.Trigger of an lfo (section 9.5). Empty means TriggerRetrigger.
+	TriggerFree      = "free"
+	TriggerRetrigger = "retrigger"
+	TriggerOnce      = "once"
+
+	// Modulator.Source of a tracking modulator (section 9.6).
+	SourceKey      = "key"
+	SourceVelocity = "velocity"
+
+	// Loop.Mode (section 5). Empty means LoopForward.
+	LoopForward  = "forward"
+	LoopPingPong = "pingpong"
+
+	// Filter.Mode (section 8). Empty means FilterOff.
+	FilterOff      = "off"
+	FilterLowpass  = "lowpass"
+	FilterHighpass = "highpass"
+	FilterBandpass = "bandpass"
+	FilterNotch    = "notch"
 )
 
 // Document is the JSON object stored in a file (section 4). Unknown fields are
 // ignored, as the specification requires within a major version.
+//
+// The model has one form, that of version 2, whatever Version says. Version 2
+// renamed two things and changed nothing else (section 4, Versioning), and
+// decoding a document of version 1 or of the 0.1.0 draft applies the renames:
+//
+//   - voice.fadeout becomes Voice.FadeOut.
+//   - A tracking source of "note" becomes SourceKey.
+//
+// A name of the other version is not read as its counterpart. In a version 2
+// document "fadeout" is an unknown field, which a reader ignores, and "note"
+// is an unknown source, which Validate rejects.
+//
+// Encoding a Document writes the names of version 2. Set Version to a version
+// 2 number before writing out a document that was read from an older file.
 type Document struct {
 	Format      string                     `json:"format"`
 	Version     string                     `json:"version"`
@@ -28,13 +91,16 @@ type Document struct {
 	Extensions  map[string]json.RawMessage `json:"extensions,omitempty"`
 }
 
-// Audio records the expected audio properties (section 3, Integrity).
+// Audio describes the audio of a file: the document's audio object, and the
+// same values as STREAMINFO gives them (section 3, Integrity). A reader checks
+// that the two are equal.
 type Audio struct {
-	SampleRate    uint32 `json:"sampleRate"`
-	Channels      uint8  `json:"channels"`
-	BitsPerSample uint8  `json:"bitsPerSample"`
-	Frames        uint64 `json:"frames"`
-	MD5           string `json:"md5"`
+	SampleRate    int   `json:"sampleRate"` // in Hz
+	Channels      int   `json:"channels"`
+	BitsPerSample int   `json:"bitsPerSample"`
+	Frames        int64 `json:"frames"` // samples per channel
+	// MD5 is the signature of the decoded audio, as 32 hexadecimal digits.
+	MD5 string `json:"md5"`
 }
 
 // Region is a range of frames with optional loops and a root pitch (section 5).
@@ -66,8 +132,8 @@ func (r *Region) GainOrDefault() float64 {
 	return *r.Gain
 }
 
-// IsPitched returns pitched, default true.
-func (r *Region) IsPitched() bool { return r.Pitched == nil || *r.Pitched }
+// PitchedOrDefault returns pitched, default true.
+func (r *Region) PitchedOrDefault() bool { return r.Pitched == nil || *r.Pitched }
 
 // RootHz resolves the root pitch. Key and cents are always resolved in 12-TET
 // with key 69 at 440 Hz. The default is key 60.
@@ -100,7 +166,7 @@ type Loop struct {
 }
 
 // PingPong reports whether the loop mode is pingpong. The default is forward.
-func (l *Loop) PingPong() bool { return l.Mode == "pingpong" }
+func (l *Loop) PingPong() bool { return l.Mode == LoopPingPong }
 
 // Instrument is a keymap plus playback settings (section 6).
 type Instrument struct {
@@ -110,9 +176,9 @@ type Instrument struct {
 	Volume         *float64                   `json:"volume,omitempty"`
 	Pan            float64                    `json:"pan,omitempty"`
 	Keymap         []KeymapEntry              `json:"keymap"`
-	Tuning         json.RawMessage            `json:"tuning,omitempty"`
+	Tuning         *Tuning                    `json:"tuning,omitempty"`
 	Voice          *Voice                     `json:"voice,omitempty"`
-	Filter         json.RawMessage            `json:"filter,omitempty"`
+	Filter         *Filter                    `json:"filter,omitempty"`
 	Modulators     []Modulator                `json:"modulators,omitempty"`
 	Seed           *uint32                    `json:"seed,omitempty"`
 	ReferenceTempo *Tempo                     `json:"referenceTempo,omitempty"`
@@ -176,16 +242,16 @@ func (in *Instrument) SeedOrDefault() uint32 {
 	return *in.Seed
 }
 
-// MaxVoices returns voice.maxVoices, default 1.
-func (in *Instrument) MaxVoices() int {
+// MaxVoicesOrDefault returns voice.maxVoices, default 1.
+func (in *Instrument) MaxVoicesOrDefault() int {
 	if in.Voice == nil || in.Voice.MaxVoices == nil {
 		return 1
 	}
 	return *in.Voice.MaxVoices
 }
 
-// VelocityAmount returns voice.velocityAmount, default 1.
-func (in *Instrument) VelocityAmount() float64 {
+// VelocityAmountOrDefault returns voice.velocityAmount, default 1.
+func (in *Instrument) VelocityAmountOrDefault() float64 {
 	if in.Voice == nil || in.Voice.VelocityAmount == nil {
 		return 1
 	}
@@ -211,8 +277,27 @@ type KeymapEntry struct {
 // Voice sets voice behaviour (section 7).
 type Voice struct {
 	MaxVoices      *int       `json:"maxVoices,omitempty"`
-	Fadeout        *TimeValue `json:"fadeout,omitempty"`
+	FadeOut        *TimeValue `json:"fadeOut,omitempty"`
 	VelocityAmount *float64   `json:"velocityAmount,omitempty"`
+
+	// fadeoutV1 holds "fadeout", the name of FadeOut before version 2, until
+	// ParseDocument knows the document's version.
+	fadeoutV1 *TimeValue
+}
+
+// UnmarshalJSON decodes the voice object, and keeps the fadeout under its
+// version 1 name aside for ParseDocument.
+func (v *Voice) UnmarshalJSON(b []byte) error {
+	type plain Voice
+	aux := struct {
+		*plain
+		FadeoutV1 *TimeValue `json:"fadeout"`
+	}{plain: (*plain)(v)}
+	if err := json.Unmarshal(b, &aux); err != nil {
+		return err
+	}
+	v.fadeoutV1 = aux.FadeoutV1
+	return nil
 }
 
 // Tempo is {"bpm": n}.
@@ -311,66 +396,49 @@ func (s Sustain) MarshalJSON() ([]byte, error) {
 
 // Filter is an instrument's filter (section 8).
 type Filter struct {
-	Mode   string `json:"mode"`
-	Cutoff *struct {
-		Hz float64 `json:"hz"`
-	} `json:"cutoff"`
-	Resonance float64 `json:"resonance"`
-	Slope     int     `json:"slope"`
+	// Mode is one of the Filter constants. Empty means FilterOff.
+	Mode   string     `json:"mode,omitempty"`
+	Cutoff *Frequency `json:"cutoff,omitempty"`
+	// Resonance runs from 0 to 1.
+	Resonance float64 `json:"resonance,omitempty"`
+	// Slope is 12 or 24 dB per octave. See SlopeOrDefault.
+	Slope *int `json:"slope,omitempty"`
 }
 
-// FilterSettings decodes the instrument's filter. It returns nil when the
-// instrument has no filter or its mode is off. Slope defaults to 12.
-func (in *Instrument) FilterSettings() (*Filter, error) {
-	f, err := in.storedFilter()
-	if err != nil || f == nil || f.Mode == "" || f.Mode == "off" {
-		return nil, err
-	}
-	return f, nil
+// Frequency is {"hz": n}.
+type Frequency struct {
+	Hz float64 `json:"hz"`
 }
 
-// storedFilter decodes the instrument's filter object whatever its mode, with
-// slope defaulted to 12. It returns nil when the instrument has none. A filter
-// whose mode is off has no effect, and its fields must still be valid
-// (section 8).
-func (in *Instrument) storedFilter() (*Filter, error) {
-	if len(in.Filter) == 0 || string(in.Filter) == "null" {
-		return nil, nil
+// Active reports whether the filter does anything: it is present and its mode
+// is not off. The fields of a filter that is not active have no effect.
+func (f *Filter) Active() bool { return f != nil && f.Mode != "" && f.Mode != FilterOff }
+
+// SlopeOrDefault returns slope, default 12.
+func (f *Filter) SlopeOrDefault() int {
+	if f.Slope == nil {
+		return 12
 	}
-	f := &Filter{}
-	if err := json.Unmarshal(in.Filter, f); err != nil {
-		return nil, err
-	}
-	if f.Slope == 0 {
-		f.Slope = 12
-	}
-	return f, nil
+	return *f.Slope
 }
 
 // Tuning is an instrument's key frequency map (section 6).
 type Tuning struct {
-	ReferenceHz *float64 `json:"referenceHz"`
-	Frequencies []struct {
-		Key int     `json:"key"`
-		Hz  float64 `json:"hz"`
-	} `json:"frequencies"`
+	// ReferenceHz is the frequency of key 69 for keys not in Frequencies.
+	// The default is 440.
+	ReferenceHz *float64      `json:"referenceHz,omitempty"`
+	Frequencies []TuningEntry `json:"frequencies,omitempty"`
 }
 
-// TuningSettings decodes the instrument's tuning map, or returns nil when it
-// has none.
-func (in *Instrument) TuningSettings() (*Tuning, error) {
-	if len(in.Tuning) == 0 || string(in.Tuning) == "null" {
-		return nil, nil
-	}
-	t := &Tuning{}
-	if err := json.Unmarshal(in.Tuning, t); err != nil {
-		return nil, err
-	}
-	return t, nil
+// TuningEntry gives one key its frequency.
+type TuningEntry struct {
+	Key int     `json:"key"`
+	Hz  float64 `json:"hz"`
 }
 
 // KeyHz is the frequency of key under the tuning map: its entry in
 // frequencies, or else referenceHz (default 440) times 2^((key - 69)/12).
+// A nil map is 12-tone equal temperament with key 69 at 440 Hz.
 func (t *Tuning) KeyHz(key int) float64 {
 	if t == nil {
 		return KeyHz12TET(key, 0)

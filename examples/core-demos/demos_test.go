@@ -7,18 +7,19 @@ import (
 	"os"
 	"testing"
 
-	"github.com/thetanil/osif/osif"
-	"github.com/thetanil/osif/render"
+	"github.com/thetanil/osif/v2/osif"
+	"github.com/thetanil/osif/v2/osifmeta"
+	"github.com/thetanil/osif/v2/render"
 )
 
 type demo struct {
 	Name       string `json:"name"`
 	Instrument string `json:"instrument"`
 	Notes      []struct {
-		Key      int             `json:"key"`
-		Velocity *float64        `json:"velocity"`
-		Start    osif.TimeValue  `json:"start"`
-		Duration *osif.TimeValue `json:"duration"`
+		Key      int                 `json:"key"`
+		Velocity *float64            `json:"velocity"`
+		Start    osifmeta.TimeValue  `json:"start"`
+		Duration *osifmeta.TimeValue `json:"duration"`
 	} `json:"notes"`
 }
 
@@ -53,9 +54,9 @@ func TestDemosDoNotClick(t *testing.T) {
 				vel = *n.Velocity
 			}
 			if n.Duration != nil {
-				dur = n.Duration.Sec(bpm)
+				dur = n.Duration.SecondsAt(bpm)
 			}
-			notes = append(notes, render.Note{Key: n.Key, Velocity: vel, Start: n.Start.Sec(bpm), Duration: dur})
+			notes = append(notes, render.Note{Key: n.Key, Velocity: vel, Start: n.Start.SecondsAt(bpm), Duration: dur})
 		}
 		res, err := render.Render(f, d.Instrument, notes, render.Options{Tempo: bpm})
 		if err != nil {

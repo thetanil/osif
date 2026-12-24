@@ -68,7 +68,7 @@ A case in `cases.json` has these fields. Paths are relative to this folder.
 
 An expected file holds `case`, `ignored` and `trace`.
 
-`ignored` lists the features the reference renderer reports and does not render, each as a JSON Pointer with a reason. The renderer is a full player of version 1.0, so it is always empty.
+`ignored` lists the features the reference renderer reports and does not render, each as a JSON Pointer with a reason. The renderer is a full player of version 2.0, so it is always empty.
 
 `trace` holds the instrument, the tempo, the control rate, and one entry per voice in order of note-on:
 

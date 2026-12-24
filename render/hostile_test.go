@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/thetanil/osif/osif"
+	"github.com/thetanil/osif/v2/osif"
 )
 
 // hostileFile packs a short file with one region and one instrument.
@@ -67,13 +67,13 @@ func renderHostile(t *testing.T, name, region, inst string) {
 func TestHostileDocuments(t *testing.T) {
 	km := `"keymap":[{"keys":[0,127],"region":"a"}]`
 	renderHostile(t, "pingpong huge pitch", `{"id":"a","start":0,"end":2000,"loop":{"start":10,"end":500,"mode":"pingpong"}}`,
-		`{"id":"i",`+km+`,"requires":["osif.modulation"],"modulators":[{"id":"m","type":"tracking","target":"pitch","amount":1e308,"source":"note","in":[0,127],"out":[1,1]}]}`)
+		`{"id":"i",`+km+`,"requires":["osif.modulation"],"modulators":[{"id":"m","type":"tracking","target":"pitch","amount":1e308,"source":"key","in":[0,127],"out":[1,1]}]}`)
 	renderHostile(t, "forward huge pitch", `{"id":"a","start":0,"end":2000,"loop":{"start":10,"end":500}}`,
-		`{"id":"i",`+km+`,"requires":["osif.modulation"],"modulators":[{"id":"m","type":"tracking","target":"pitch","amount":1e308,"source":"note","in":[0,127],"out":[1,1]}]}`)
+		`{"id":"i",`+km+`,"requires":["osif.modulation"],"modulators":[{"id":"m","type":"tracking","target":"pitch","amount":1e308,"source":"key","in":[0,127],"out":[1,1]}]}`)
 	renderHostile(t, "tiny root pingpong", `{"id":"a","start":0,"end":2000,"root":{"hz":1e-300},"loop":{"start":10,"end":500,"mode":"pingpong"}}`,
 		`{"id":"i",`+km+`}`)
 	renderHostile(t, "random lfo 1e9 Hz", `{"id":"a","start":0,"end":2000,"loop":{"start":10,"end":500}}`,
 		`{"id":"i",`+km+`,"requires":["osif.modulation"],"modulators":[{"id":"m","type":"lfo","target":"pan","amount":1,"shape":"random","rate":{"hz":1e9}}]}`)
 	renderHostile(t, "nan pitch", `{"id":"a","start":0,"end":2000,"loop":{"start":10,"end":500}}`,
-		`{"id":"i",`+km+`,"requires":["osif.modulation"],"modulators":[{"id":"m","type":"tracking","target":"pitch","amount":1e308,"source":"note","in":[0,127],"out":[1,1]},{"id":"n","type":"tracking","target":"pitch","amount":1e308,"source":"note","in":[0,127],"out":[1,1]},{"id":"o","type":"tracking","target":"pitch","amount":1e308,"source":"note","in":[0,127],"out":[-1,-1]}]}`)
+		`{"id":"i",`+km+`,"requires":["osif.modulation"],"modulators":[{"id":"m","type":"tracking","target":"pitch","amount":1e308,"source":"key","in":[0,127],"out":[1,1]},{"id":"n","type":"tracking","target":"pitch","amount":1e308,"source":"key","in":[0,127],"out":[1,1]},{"id":"o","type":"tracking","target":"pitch","amount":1e308,"source":"key","in":[0,127],"out":[-1,-1]}]}`)
 }

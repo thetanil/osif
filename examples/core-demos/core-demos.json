@@ -1,6 +1,6 @@
 {
   "format": "OSIF",
-  "version": "1.0.4",
+  "version": "2.0.0",
   "regions": [
     {
       "id": "pluck",
@@ -240,7 +240,7 @@
         }
       ],
       "voice": {
-        "fadeout": {
+        "fadeOut": {
           "seconds": 0.1
         }
       },
@@ -261,7 +261,7 @@
         }
       ],
       "voice": {
-        "fadeout": {
+        "fadeOut": {
           "seconds": 0.1
         }
       },
@@ -296,7 +296,7 @@
         }
       ],
       "voice": {
-        "fadeout": {
+        "fadeOut": {
           "seconds": 0.1
         }
       },
@@ -319,7 +319,7 @@
         }
       ],
       "voice": {
-        "fadeout": {
+        "fadeOut": {
           "seconds": 0.1
         }
       },
@@ -347,7 +347,7 @@
         }
       ],
       "voice": {
-        "fadeout": {
+        "fadeOut": {
           "seconds": 0.08
         }
       },
@@ -368,7 +368,7 @@
         }
       ],
       "voice": {
-        "fadeout": {
+        "fadeOut": {
           "seconds": 0.2
         }
       },
@@ -437,7 +437,7 @@
         }
       ],
       "voice": {
-        "fadeout": {
+        "fadeOut": {
           "seconds": 0.03
         }
       },
@@ -610,7 +610,7 @@
         }
       ],
       "voice": {
-        "fadeout": {
+        "fadeOut": {
           "seconds": 0.1
         }
       },
@@ -1014,7 +1014,7 @@
         }
       ],
       "voice": {
-        "fadeout": {
+        "fadeOut": {
           "seconds": 0.1
         },
         "velocityAmount": 1
@@ -1036,7 +1036,7 @@
         }
       ],
       "voice": {
-        "fadeout": {
+        "fadeOut": {
           "seconds": 0.1
         },
         "velocityAmount": 0.3
@@ -1058,7 +1058,7 @@
         }
       ],
       "voice": {
-        "fadeout": {
+        "fadeOut": {
           "seconds": 0.05
         }
       },
@@ -1079,7 +1079,7 @@
         }
       ],
       "voice": {
-        "fadeout": {
+        "fadeOut": {
           "seconds": 1.5
         }
       },
@@ -1213,7 +1213,7 @@
       ],
       "voice": {
         "maxVoices": 1,
-        "fadeout": {
+        "fadeOut": {
           "seconds": 0.2
         }
       },
@@ -1231,7 +1231,7 @@
           "type": "tracking",
           "target": "cutoff",
           "amount": 6000,
-          "source": "note",
+          "source": "key",
           "in": [
             45,
             105
@@ -1261,7 +1261,7 @@
       ],
       "voice": {
         "maxVoices": 1,
-        "fadeout": {
+        "fadeOut": {
           "seconds": 0.3
         }
       },
@@ -1514,7 +1514,7 @@
       ],
       "voice": {
         "maxVoices": 0,
-        "fadeout": {
+        "fadeOut": {
           "seconds": 0.4
         }
       },
@@ -1549,7 +1549,7 @@
       ],
       "voice": {
         "maxVoices": 4,
-        "fadeout": {
+        "fadeOut": {
           "seconds": 3
         }
       },
@@ -1573,7 +1573,7 @@
       ],
       "voice": {
         "maxVoices": 0,
-        "fadeout": {
+        "fadeOut": {
           "seconds": 0.5
         }
       },
@@ -1670,7 +1670,7 @@
       ],
       "voice": {
         "maxVoices": 1,
-        "fadeout": {
+        "fadeOut": {
           "seconds": 0.1
         }
       },
@@ -1710,7 +1710,7 @@
       ],
       "voice": {
         "maxVoices": 1,
-        "fadeout": {
+        "fadeOut": {
           "seconds": 0.2
         }
       },
@@ -1748,7 +1748,7 @@
       ],
       "voice": {
         "maxVoices": 1,
-        "fadeout": {
+        "fadeOut": {
           "seconds": 0.2
         }
       },
@@ -1786,7 +1786,7 @@
       ],
       "voice": {
         "maxVoices": 1,
-        "fadeout": {
+        "fadeOut": {
           "seconds": 0.2
         },
         "velocityAmount": 0
@@ -1838,7 +1838,7 @@
       ],
       "voice": {
         "maxVoices": 1,
-        "fadeout": {
+        "fadeOut": {
           "seconds": 0.2
         }
       },
@@ -1894,7 +1894,7 @@
       ],
       "voice": {
         "maxVoices": 3,
-        "fadeout": {
+        "fadeOut": {
           "seconds": 0.3
         }
       },

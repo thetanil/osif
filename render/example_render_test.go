@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"log"
 
-	"github.com/thetanil/osif/osif"
-	"github.com/thetanil/osif/render"
+	"github.com/thetanil/osif/v2/osif"
+	"github.com/thetanil/osif/v2/render"
 )
 
 // Render one note and look at the audio. Channels holds the left and right

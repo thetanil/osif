@@ -6,7 +6,8 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/thetanil/osif/osif"
+	"github.com/thetanil/osif/v2/osif"
+	"github.com/thetanil/osif/v2/osifmeta"
 )
 
 const dcRate = 48000
@@ -14,20 +15,20 @@ const dcRate = 48000
 // waveFile returns a mono file at 48 kHz whose frames come from wave.
 func waveFile(t *testing.T, frames int, doc string, wave func(i int) float64) *osif.File {
 	t.Helper()
-	d := &osif.Document{}
+	d := &osifmeta.Document{}
 	if err := json.Unmarshal([]byte(doc), d); err != nil {
 		t.Fatal(err)
 	}
-	d.Format, d.Version = "OSIF", "0.1.0"
-	d.Audio = osif.Audio{SampleRate: dcRate, Channels: 1, BitsPerSample: 16, Frames: uint64(frames)}
-	if err := osif.Validate(d); err != nil {
+	d.Format, d.Version = "OSIF", osifmeta.DraftVersion
+	d.Audio = osifmeta.Audio{SampleRate: dcRate, Channels: 1, BitsPerSample: 16, Frames: int64(frames)}
+	if err := osifmeta.Validate(d); err != nil {
 		t.Fatal(err)
 	}
 	s := make([]int32, frames)
 	for i := range s {
 		s[i] = int32(math.Round(wave(i) * 16384))
 	}
-	return &osif.File{Doc: d, SampleRate: dcRate, Channels: 1, BitsPerSample: 16, Frames: int64(frames), Samples: [][]int32{s}}
+	return &osif.File{Info: osifmeta.Info{Doc: d, Audio: d.Audio}, Samples: [][]int32{s}}
 }
 
 func full(int) float64 { return 1 }
@@ -105,7 +106,7 @@ func TestDeclickEnvelopeJump(t *testing.T) {
 	  "points":[{"time":{"seconds":0},"value":1},{"time":{"seconds":0.05},"value":0}]},
 	 {"id":"p","type":"points","target":"pan","amount":1,"loop":[0,1],
 	  "points":[{"time":{"seconds":0},"value":-1},{"time":{"seconds":0.03},"value":-1},{"time":{"seconds":0.031},"value":1}]}]`
-	f := waveFile(t, dcRate, doc(`{"id":"r","start":0,"end":48000,"loop":{"start":0,"end":48000}}`, `{"fadeout":{"seconds":0.001}}`, mods), full)
+	f := waveFile(t, dcRate, doc(`{"id":"r","start":0,"end":48000,"loop":{"start":0,"end":48000}}`, `{"fadeOut":{"seconds":0.001}}`, mods), full)
 	res := declicked(t, f, []Note{note(0, 0.5)})
 	checkSlew(t, "envelope jump", res)
 	if got := maxStep(res.Channels[1]); got > dcSlew*1.001 {
@@ -124,7 +125,7 @@ func TestDeclickPingPong(t *testing.T) {
 	// changes it no faster than the sine's own curvature allows, give or
 	// take the slowdown.
 	f := waveFile(t, 4801, doc(`{"id":"r","start":0,"end":4801,"loop":{"start":0,"end":4801,"mode":"pingpong"}}`,
-		`{"fadeout":{"seconds":0.05}}`, ""), sine)
+		`{"fadeOut":{"seconds":0.05}}`, ""), sine)
 	curve := func(ch []float64, from, to int) float64 {
 		m := 0.0
 		for i := from + 1; i < to-1; i++ {
@@ -160,11 +161,11 @@ func TestDeclickLeavesControlsAlone(t *testing.T) {
 
 func TestClickScore(t *testing.T) {
 	steep := waveFile(t, 4801, doc(`{"id":"r","start":0,"end":4801,"loop":{"start":0,"end":4801,"mode":"pingpong"}}`,
-		`{"fadeout":{"seconds":0.05}}`, ""), sine)
+		`{"fadeOut":{"seconds":0.05}}`, ""), sine)
 	held := waveFile(t, 4800, doc(`{"id":"r","start":0,"end":4800,"loop":{"start":0,"end":4800}}`, "1", ""), sine)
 	gateMods := `,"modulators":[{"id":"v","type":"points","target":"volume","amount":1,"loop":[0,1],
 	  "points":[{"time":{"seconds":0},"value":1},{"time":{"seconds":0.1},"value":0.2}]}]`
-	gate := waveFile(t, 4800, doc(`{"id":"r","start":0,"end":4800,"loop":{"start":0,"end":4800}}`, `{"fadeout":{"seconds":0.05}}`, gateMods), sine)
+	gate := waveFile(t, 4800, doc(`{"id":"r","start":0,"end":4800,"loop":{"start":0,"end":4800}}`, `{"fadeOut":{"seconds":0.05}}`, gateMods), sine)
 	for _, c := range []struct {
 		name  string
 		f     *osif.File
