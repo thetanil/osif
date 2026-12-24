@@ -273,6 +273,8 @@ type Sustain struct {
 // IsPair reports whether the sustain is a sustain loop.
 func (s *Sustain) IsPair() bool { return s.isPair }
 
+// UnmarshalJSON decodes a number as both Index and Level, since the modulator
+// type decides which applies, and an array as Pair.
 func (s *Sustain) UnmarshalJSON(b []byte) error {
 	b = bytes.TrimSpace(b)
 	if len(b) > 0 && b[0] == '[' {
@@ -295,6 +297,8 @@ func (s *Sustain) UnmarshalJSON(b []byte) error {
 	return nil
 }
 
+// MarshalJSON encodes the pair, the index or the level, whichever is set, in
+// that order.
 func (s Sustain) MarshalJSON() ([]byte, error) {
 	if s.Pair != nil {
 		return json.Marshal(s.Pair)

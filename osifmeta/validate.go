@@ -36,6 +36,7 @@ type ValidationError struct {
 	Problems []string
 }
 
+// Error lists every problem, one to a line.
 func (e *ValidationError) Error() string {
 	return "invalid document:\n  " + strings.Join(e.Problems, "\n  ")
 }
@@ -229,6 +230,17 @@ func (v *validator) modulator(p string, m *Modulator) {
 	if !modTargets[m.Target] {
 		v.addf(p+"/target", "unknown target %q", m.Target)
 	}
+	// The range of amount depends on the target (section 9.2).
+	switch m.Target {
+	case "volume", "mod.amount":
+		if !(m.Amount >= 0 && m.Amount <= 1) {
+			v.addf(p+"/amount", "must be 0 to 1 for target %s", m.Target)
+		}
+	case "mod.rate":
+		if !(m.Amount > 0) {
+			v.addf(p+"/amount", "must be above 0 for target mod.rate")
+		}
+	}
 	if strings.HasPrefix(m.Target, "mod.") && m.Of == "" {
 		v.addf(p+"/of", "is required for a %s target", m.Target)
 	}
@@ -291,9 +303,16 @@ func (v *validator) points(p string, m *Modulator) {
 		return
 	}
 	beats := m.Points[0].Time.Beats != nil
+	lo, hi := -1.0, 1.0
+	if UnipolarTarget(m.Target) {
+		lo = 0
+	}
 	for i, pt := range m.Points {
 		if (pt.Time.Beats != nil) != beats {
 			v.addf(fmt.Sprintf("%s/points/%d/time", p, i), "all points must use the same time unit")
+		}
+		if !(pt.Value >= lo && pt.Value <= hi) {
+			v.addf(fmt.Sprintf("%s/points/%d/value", p, i), "must lie within %v to %v, the range of v for target %s", lo, hi, m.Target)
 		}
 	}
 	if m.Points[0].Time.Sec(60) != 0 {

@@ -1,9 +1,5 @@
 package render
 
-import "encoding/json"
-
-func jsonUnmarshal(b []byte, v any) error { return json.Unmarshal(b, v) }
-
 // Trace holds control values sampled at a fixed rate, for comparison with
 // other implementations (section 11, What is normative). Times are seconds
 // after note-on.

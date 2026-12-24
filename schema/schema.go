@@ -128,6 +128,7 @@ func compiled(version string) (*jsonschema.Schema, error) {
 // so md5Pattern stands in for it. Later schemas use only patterns Go compiles.
 const lookaheadMD5 = `^(?!0{32}$)[0-9a-fA-F]{32}$`
 
+// md5Pattern matches 32 hexadecimal digits that are not all zero.
 type md5Pattern struct{}
 
 var (
@@ -135,6 +136,7 @@ var (
 	zeros32 = strings.Repeat("0", 32)
 )
 
+// MatchString and String implement jsonschema.Regexp.
 func (md5Pattern) MatchString(s string) bool { return hex32.MatchString(s) && s != zeros32 }
 func (md5Pattern) String() string            { return lookaheadMD5 }
 

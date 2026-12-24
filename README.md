@@ -118,6 +118,25 @@ A Go program that encodes its own FLAC, or only needs documents and headers, can
 
 `-info` reads only each file's header, so it is fast however long the audio is, but it cannot tell whether the audio is damaged or cut short; `-verify` can. It checks the document in both cases. A file it cannot read is reported on standard error and the rest are still read; the exit status is then 1. With several files, `-json` prints one document per line, in the order the files were given. In Go, `osif.ReadInfo` does the same as `-info` and `osif.Read` the same as `-info -verify`.
 
+### In a Go program
+
+```sh
+go get github.com/thetanil/osif
+```
+
+```go
+f, err := osif.ReadFile("kit.osif.flac") // decodes the audio and checks the file as a conforming reader
+if err != nil {
+	return err
+}
+notes := []render.Note{{Key: 36, Velocity: 1, Start: 0, Duration: 0.5}}
+res, err := render.Render(f, "kit", notes, render.Options{})
+```
+
+Every public package has runnable examples in its documentation; `go doc -all ./osif` prints them with the rest.
+
+A file is untrusted input. `osif.Read` and `render.Render` return an error for a file that is damaged or invalid, and are tested against files built to crash or stall them: a header that claims more audio than the file holds, frames that disagree with the header, and valid documents that ask for absurd pitches and rates. Memory use follows the audio actually decoded and the length of the render, never a number the file only claims. The renderer's own limits are `render.MaxOctaves` and `render.MaxStep`.
+
 ### Layout
 
 | Package | Contents |
@@ -144,7 +163,7 @@ The renderer is a full player of version 1.0: it implements the core and all fou
 | Modulators | `points`, `ahd`, `adsr`, `lfo` (all shapes and triggers, `fadeIn`, rates in Hz or beats), `tracking` and `random`, on every target: volume, pan, pitch, cutoff and resonance, and `mod.amount` and `mod.rate` for complex modulators |
 | Voices | `fadeout`, velocity scaling of volume (`velocityAmount`), voice limits (any `maxVoices`) |
 
-Implementation choices where the draft leaves room:
+Implementation choices where the specification leaves room:
 
 - Resampling is linear interpolation. Pan is a balance law with unity gain at centre. Output is always stereo.
 - The filter is a state-variable filter per voice and channel, one two-pole stage for 12 dB and two for 24 dB. Resonance 0 is a Butterworth response, and resonance 1 gives the resonant stage a Q of 8, short of self-oscillation. Band-pass has unity gain at its centre. The cutoff stays between 10 Hz and 0.45 times the output rate. `render.MaxFilterQ` documents the details.

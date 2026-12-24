@@ -247,6 +247,7 @@ func ParseDocument(raw []byte) (*Document, error) {
 	return &doc, nil
 }
 
+// majorVersion returns the major part of a semantic version.
 func majorVersion(v string) (int, error) {
 	parts := strings.SplitN(v, ".", 3)
 	if len(parts) != 3 {

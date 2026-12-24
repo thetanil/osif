@@ -13,6 +13,9 @@ type TimeValue struct {
 	Beats   *[2]int64
 }
 
+// UnmarshalJSON decodes a time value. It rejects an object with more than one
+// key, a negative or non-finite number of seconds, and beats that are not a
+// non-negative integer fraction.
 func (t *TimeValue) UnmarshalJSON(b []byte) error {
 	var m map[string]json.RawMessage
 	if err := json.Unmarshal(b, &m); err != nil {
@@ -43,6 +46,8 @@ func (t *TimeValue) UnmarshalJSON(b []byte) error {
 	return fmt.Errorf("time value must use seconds or beats")
 }
 
+// MarshalJSON encodes the value in the unit it was given in. The zero value
+// is {"seconds": 0}.
 func (t TimeValue) MarshalJSON() ([]byte, error) {
 	if t.Beats != nil {
 		return json.Marshal(map[string][2]int64{"beats": *t.Beats})
@@ -71,6 +76,9 @@ type RateValue struct {
 	Beats *[2]int64
 }
 
+// UnmarshalJSON decodes a rate value. It rejects an object with more than one
+// key, a negative or non-finite frequency, and a cycle length in beats that is
+// not a positive integer fraction.
 func (r *RateValue) UnmarshalJSON(b []byte) error {
 	var m map[string]json.RawMessage
 	if err := json.Unmarshal(b, &m); err != nil {
@@ -104,6 +112,8 @@ func (r *RateValue) UnmarshalJSON(b []byte) error {
 	return fmt.Errorf("rate value must use hz or beats")
 }
 
+// MarshalJSON encodes the value in the unit it was given in. The zero value
+// is {"hz": 0}.
 func (r RateValue) MarshalJSON() ([]byte, error) {
 	if r.Beats != nil {
 		return json.Marshal(map[string][2]int64{"beats": *r.Beats})
@@ -127,6 +137,8 @@ func (r RateValue) HzAt(bpm float64) float64 {
 	return 0
 }
 
+// parseFraction decodes [numerator, denominator] as two integers, with the
+// numerator not negative and the denominator positive.
 func parseFraction(raw json.RawMessage) ([2]int64, error) {
 	var nums []float64
 	if err := json.Unmarshal(raw, &nums); err != nil || len(nums) != 2 {
