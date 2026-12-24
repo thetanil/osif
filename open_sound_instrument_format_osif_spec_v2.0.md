@@ -1,12 +1,21 @@
-# Open Sound Instrument Format (OSIF): specification 1.0.4
+# Open Sound Instrument Format (OSIF): specification 2.0.0
 
-Dec 23, 2026 · Theta Nil
+Dec 24, 2026 · Theta Nil
 
 ## 1. Status and scope
 
-This is version 1.0.4 of an open interchange format for sample-based instruments. A file is an ordinary FLAC audio file that also carries one JSON document, and that document describes one or more instruments that play regions of the audio.
+This is version 2.0.0 of an open interchange format for sample-based instruments. A file is an ordinary FLAC audio file that also carries one JSON document, and that document describes one or more instruments that play regions of the audio.
 
-Versions 1.0.1, 1.0.2 and 1.0.4 change no field of version 1.0.0 and no rule for documents: a document is valid in all four or in none, apart from the value of `version`, and plays the same. Version 1.0.1 publishes a new JSON Schema whose patterns also compile in regular expression engines without lookahead. Version 1.0.2 changes only the tools and the Go packages released with it. No version 1.0.3 was released. Version 1.0.4 rewrites the text on the core, the features and conformance so that each rule is stated once and exactly (sections 1, 2, 4, 8, 9.8 and 11), and adds the references of section 13. It also adds one rule for readers: a reader does not check the inside of an instrument that it skips for a feature of a later version (section 4). Where this text says version 1.0, it means all four.
+Version 2.0.0 corrects two names of version 1 and changes nothing else: no rule, no default, and nothing about how an instrument plays.
+
+| Version 1 | Version 2 | Why |
+| --- | --- | --- |
+| `voice.fadeout` | `voice.fadeOut` | Every other field made of two words is written with a capital, as `fadeIn`, `oneShot` and `sustainLoop` are. |
+| `"source": "note"` on a `tracking` modulator | `"source": "key"` | The value is the key number. This specification calls it a key everywhere else, as in `keymap`, `keys` and `root.key`. |
+
+A name is part of the format, so the change needs a new major version: a reader of version 1 rejects a version 2 document (section 4). A document of version 1 becomes a document of version 2 by making these two replacements and setting `version`. A reader of version 2 SHOULD also read version 1 documents, and section 4 says how.
+
+Version 1.0 means versions 1.0.0, 1.0.1, 1.0.2 and 1.0.4, which all define the same documents. No version 1.0.3 was released. Where this text says version 2.0, it means this version.
 
 The format is named Open Sound Instrument Format, abbreviated OSIF. This specification also calls it “the format”.
 
@@ -185,7 +194,7 @@ The document is one JSON object holding the audio description, the regions and t
 ```json
 {
   "format": "OSIF",
-  "version": "1.0.4",
+  "version": "2.0.0",
   "audio": { },
   "regions": [ ],
   "instruments": [ ],
@@ -200,7 +209,10 @@ The document is one JSON object holding the audio description, the regions and t
 - `version` is a semantic version of this specification. A JSON Schema is published for every version.
 - A reader MUST reject a document whose major version it does not implement.
 - Within a major version, a reader MUST ignore fields it does not know, and SHOULD preserve them when it rewrites the file. A field that changes playback is never added to a major version without a feature that declares it (Feature levels, below), so an ignored field never changes how an instrument sounds.
-- Version 0.1.0 was a draft before major version 1. Its fields mean the same as in version 1.0, and its documents declare no features. A reader of version 1 MAY read a version 0.1.0 document. If it does, it MUST work out the features each instrument uses by the rules below and treat them as declared, and MUST otherwise read the document as version 1.0.
+- A reader of version 2 SHOULD also read documents of major version 1. They differ from version 2 only in the two names of section 1: the reader takes `voice.fadeout` as `voice.fadeOut`, and a `tracking` `source` of `note` as `key`, and otherwise reads the document as version 2.0. Features, `requires` and every rule are the same in both.
+- A name belongs to its version. In a version 2 document `fadeout` is a field the reader does not know, which it ignores, and a `source` of `note` breaks a rule. In a version 1 document the same holds for `fadeOut` and for a `source` of `key`.
+- A writer writes one version. It MUST NOT mix the names of two versions in a document.
+- Version 0.1.0 was a draft before major version 1. Its fields mean the same as in version 1.0, and its documents declare no features. A reader MAY read a version 0.1.0 document. If it does, it MUST work out the features each instrument uses by the rules below and treat them as declared, and MUST otherwise read the document as version 1.0.
 
 **Invalid documents**
 
@@ -216,7 +228,7 @@ Writers MUST produce valid documents. A reader that finds a document breaking a 
 - A reader MUST NOT load part of a rejected file, such as the instruments that are themselves valid.
 - A reader SHOULD report why it rejected a file, naming each region and instrument at fault.
 - An exporter MUST NOT export from a file that a reader would reject.
-- Rejecting the whole file is the rule for version 1.0. A later version may let readers skip only the affected instruments (section 12).
+- Rejecting the whole file is the rule for version 2.0. A later version may let readers skip only the affected instruments (section 12).
 - Skipping an instrument whose `requires` lists an extension or a feature the reader does not implement is not an error, and the rest of the file loads (Extensions and Feature levels, below).
 
 **Size limits**
@@ -284,7 +296,7 @@ Every field that measures time or position states its unit. There is no global t
 - Its keys are reverse-domain names, such as `org.example.granular`. Readers MUST ignore keys they do not know.
 - An instrument MAY list extension keys in `requires`. A reader that does not implement every listed key MUST skip that instrument.
 - `requires` also lists the features of this specification that the instrument uses, as defined below. Those names begin with `osif.`, and an extension key MUST NOT.
-- This is the route for sound sources other than samples. Version 1.0 defines sample playback only.
+- This is the route for sound sources other than samples. Version 2.0 defines sample playback only.
 
 **Feature levels**
 
@@ -292,7 +304,7 @@ Every field value that affects playback has one level: it is core, or it belongs
 
 Every player implements the whole core (section 11). The core was chosen to be close to what XI stores, so that a core instrument exports to XI with little loss. That is the reason for the choice and not its definition: the core has none of XI’s limits on counts, ranges and resolution, which section 10 lowers, and section 9.8 lists the core values that XI does not store.
 
-Version 1.0 defines four features. They are independent: no feature contains another, none depends on another, and they have no order. A player MAY implement any combination of them.
+Version 2.0 defines four features, the same four as version 1.0. They are independent: no feature contains another, none depends on another, and they have no order. A player MAY implement any combination of them.
 
 | Feature | What it adds to the core | An instrument uses it when |
 | --- | --- | --- |
@@ -361,7 +373,7 @@ Annotations hold descriptive data about the audio, such as measurements and labe
 
 - The document, each region and each instrument MAY carry an `annotations` object.
 - Each key names a scheme, as a reverse-domain name. Each value MUST be a JSON object, whose content is defined by the scheme.
-- Keys that begin with `osif.` are reserved for this specification. Version 1.0 defines one, `osif.loudness` (section 5).
+- Keys that begin with `osif.` are reserved for this specification. Version 2.0 defines one, `osif.loudness` (section 5).
 - Annotations MUST NOT affect playback. A reader MUST ignore keys it does not know, and SHOULD preserve them when it rewrites the file.
 - Annotations describe and never override. A detected pitch or tempo in an annotation has no effect on fields such as `root` or `referenceTempo`.
 - A scheme’s object SHOULD contain `version`, the version of the scheme, and `generator`, the tool or model and its version that produced the values.
@@ -430,7 +442,7 @@ While the key is held, playback cycles in `sustainLoop`. At note-off, playback l
 
 A one-shot region suits drum hits, where a short trigger note must still play the whole sound.
 
-- A voice playing a one-shot region ignores note-off. It is never put into release, and `fadeout` does not start.
+- A voice playing a one-shot region ignores note-off. It is never put into release, and `fadeOut` does not start.
 - Modulators still apply, and run as for a key that is never released. An `adsr` holds at its sustain level, while an `ahd` or a point envelope runs to its end.
 - An envelope can therefore shorten a one-shot: the voice ends early when an envelope on volume finishes at zero.
 - The voice limit (section 7) still cuts one-shot voices.
@@ -552,7 +564,7 @@ The `voice` object sets what happens to sounding voices when notes end or new no
 ```json
 "voice": {
   "maxVoices": 1,
-  "fadeout": { "seconds": 0.5 },
+  "fadeOut": { "seconds": 0.5 },
   "velocityAmount": 1
 }
 ```
@@ -560,22 +572,22 @@ The `voice` object sets what happens to sounding voices when notes end or new no
 | Field | Default | Definition | Level |
 | --- | --- | --- | --- |
 | `maxVoices` | 1 | Integer, 0 or greater. The largest number of simultaneous voices of this instrument in one playback context. 0 means no limit. | Core at 1, `osif.polyphony` at any other value |
-| `fadeout` | None | Time value. A linear gain ramp from 1 to 0 that starts at note-off and multiplies the voice’s volume. | Core |
+| `fadeOut` | None | Time value. A linear gain ramp from 1 to 0 that starts at note-off and multiplies the voice’s volume. | Core |
 | `velocityAmount` | 1 | Depth of velocity scaling, 0 to 1. The voice’s volume is multiplied by 1 - a + a·velocity. At 1 volume follows velocity in full, and at 0 velocity has no effect on volume. | Core |
 
 **Note lifecycle**
 
 - A note-on carries a key from 0 to 127 and a velocity from 0 to 1, and starts one voice. Velocity scales the voice’s volume as set by `velocityAmount`.
-- A note-off puts the voice into release: sustain loops and envelope sustains end, and `fadeout` starts if defined. One-shot regions ignore note-off (section 5).
+- A note-off puts the voice into release: sustain loops and envelope sustains end, and `fadeOut` starts if defined. One-shot regions ignore note-off (section 5).
 - A voice ends when playback reaches the end of its region with no active loop, when its fadeout completes, when a volume envelope finishes at zero, or when its cut fade completes.
-- If an instrument has no `fadeout` and no volume modulator with a release stage, a voice on a region that is not one-shot ends at note-off.
+- If an instrument has no `fadeOut` and no volume modulator with a release stage, a voice on a region that is not one-shot ends at note-off.
 
 **Voice limit**
 
 - The playback context is defined by the host, for example a track or a MIDI channel.
 - A value of 0 means new notes never cut earlier ones.
 - At any other value, a note-on that would exceed `maxVoices` cuts the oldest voice in that context.
-- A cut voice does not stop at once. Its volume is multiplied by a linear gain ramp from 1 to 0 over 5 ms that starts at the note-on that cuts it, and the voice ends when the ramp reaches 0. The ramp removes the click a sudden stop would make. It runs alongside the voice’s envelopes, `fadeout` and note-off, which continue as before.
+- A cut voice does not stop at once. Its volume is multiplied by a linear gain ramp from 1 to 0 over 5 ms that starts at the note-on that cuts it, and the voice ends when the ramp reaches 0. The ramp removes the click a sudden stop would make. It runs alongside the voice’s envelopes, `fadeOut` and note-off, which continue as before.
 - A voice in its cut fade no longer counts toward `maxVoices`, so the new note always gets a voice.
 - A value of 1 therefore means every new note cuts the previous one. This is the classic tracker behaviour, and a drum hit that should cut itself uses it.
 - The format defines no other rule for which voice is cut, and no note priority.
@@ -634,7 +646,7 @@ When a filter is dropped, every modulator that targets its cutoff or resonance i
 
 ## 9. Modulation
 
-An instrument’s `modulators` array lists control sources, each driving exactly one target. Six modulator types and seven targets are defined, and the set is closed in version 1.0.
+An instrument’s `modulators` array lists control sources, each driving exactly one target. Six modulator types and seven targets are defined, and the set is closed in version 2.0.
 
 ```json
 "modulators": [
@@ -752,7 +764,7 @@ Both produce one value at note-on that stays constant for the life of the voice.
 
 | Type | Fields | Value |
 | --- | --- | --- |
-| `tracking` | `source` (`note` or `velocity`), `in` `[low, high]`, `out` `[low, high]` | The source is mapped linearly from the `in` range to the `out` range and clamped. `note` is the key number 0 to 127, and `velocity` runs 0 to 1. |
+| `tracking` | `source` (`key` or `velocity`), `in` `[low, high]`, `out` `[low, high]` | The source is mapped linearly from the `in` range to the `out` range and clamped. `key` is the key number 0 to 127, and `velocity` runs 0 to 1. |
 | `random` | `out` `[low, high]` | A uniform random value in the `out` range. |
 
 The `out` range MUST lie within the range of v for the target.
@@ -929,7 +941,7 @@ Outcome of each feature:
 | Sustain loop in `points` | Lowered: sustain at the first point of the pair | Exact | Exact | Best effort |
 | Times in beats | Lowered: fixed at the export tempo | Lowered: same | Exact | Best effort |
 
-§ Renoise 3.5 and later store a Scala tuning with the instrument. A lowering of `tuning` to it is not yet defined (section 12), so version 1.0 drops it.
+§ Renoise 3.5 and later store a Scala tuning with the instrument. A lowering of `tuning` to it is not yet defined (section 12), so version 2.0 drops it.
 
 Impulse Tracker has a random panning variation field, but does not implement it, so `random` on pan is dropped.
 
@@ -1007,7 +1019,7 @@ The project includes a reference renderer written in Go that renders notes offli
 - Input: a file, an instrument `id`, a tempo, an output sample rate, and a list of notes with key, velocity, start time and duration.
 - Pipeline: decode FLAC to PCM, build voices from the instrument, render, write WAV.
 - It has no real-time mode, no host integration and no user interface.
-- It is a full player of version 1.0: it implements the core and every feature, and it reads version 0.1.0 documents (section 4).
+- It is a full player of version 2.0: it implements the core and every feature, and it reads documents of version 1 and of version 0.1.0 (section 4).
 
 **What is normative**
 
@@ -1031,14 +1043,14 @@ The reference renderer can write these values as test vectors, and other impleme
 | Writer | Produces documents that validate against the published JSON Schema and satisfy every MUST in sections 3 to 9, including the features listed in `requires`. |
 | Exporter | Implements section 10 for at least one of XI, ITI or XRNI, and emits the export report. |
 
-- A player is a core player, a full player, or a core player that implements some of the features. A claim of conformance for a player states which, and names the features: for example, “a core player of OSIF 1.0 with `osif.filter` and `osif.polyphony`”.
+- A player is a core player, a full player, or a core player that implements some of the features. A claim of conformance for a player states which, and names the features: for example, “a core player of OSIF 2.0 with `osif.filter` and `osif.polyphony`”.
 - A feature is implemented whole or not at all (section 4). A player that plays part of a feature does not implement it, and skips the instruments that use it.
 - A player of any class MAY ignore `tuning` (section 6) and MAY use its own source of random values (section 9.7). Neither changes its class.
 - An implementation can belong to several classes. The reference renderer is a reader and a full player.
 
 ## 12. Open issues
 
-This section is informative. It records what was decided for version 1.0 and what is left for a later version.
+This section is informative. It records what was decided for versions 1.0 and 2.0 and what is left for a later version.
 
 **Decisions settled**
 
@@ -1068,6 +1080,12 @@ These were settled on 23 December 2026, in the review for version 1.0.4.
 - [x] The core is defined once, in section 4, as every playback value that belongs to no feature. Its closeness to XI is the reason for the choice and not the definition (sections 1 and 4).
 - [x] The four features are independent and have no order. A player may implement any combination, and states which when it claims conformance (sections 4 and 11).
 - [x] Skipped instruments and values from later versions: a reader does not check the inside of an instrument that requires a feature of a later version, so a later minor version can add a value, such as a new modulator type, without readers of version 1.0 rejecting the file. Regions and the document gain only new fields in a minor version (section 4). Readers of versions 1.0.0 to 1.0.2 check such an instrument and can reject the file.
+
+These were settled on 24 December 2026, for version 2.0.0.
+
+- [x] Names: every field and value was checked against the others. Two were out of line and are renamed, `voice.fadeout` to `voice.fadeOut` and the `tracking` source `note` to `key` (sections 1, 7 and 9.6). Nothing else changes.
+- [x] Names kept as they are. The loop mode `pingpong` and the filter modes `lowpass`, `highpass` and `bandpass` are single words in common use, as in the Web Audio API, and are not split. `sustain` means an index or a pair on a `points` modulator and a level on an `adsr`, as the two kinds of envelope are usually described. `loop` is an object on a region and a pair of indices on a `points` modulator. Changing either would change more than a name.
+- [x] Version 1 documents: a version 2 reader should read them, by the two renames (section 4).
 
 **To do**
 
@@ -1137,7 +1155,7 @@ This appendix is informative. Each example is a real file in the repository’s 
 ```json
 {
   "format": "OSIF",
-  "version": "1.0.4",
+  "version": "2.0.0",
   "audio": {
     "sampleRate": 44100,
     "channels": 1,
@@ -1174,7 +1192,7 @@ This appendix is informative. Each example is a real file in the repository’s 
       "volume": 0.8,
       "pan": 0,
       "keymap": [{ "keys": [0, 59], "region": "low" }, { "keys": [60, 127], "region": "high" }],
-      "voice": { "maxVoices": 0, "fadeout": { "seconds": 0.6 }, "velocityAmount": 0.8 },
+      "voice": { "maxVoices": 0, "fadeOut": { "seconds": 0.6 }, "velocityAmount": 0.8 },
       "filter": { "mode": "lowpass", "cutoff": { "hz": 4000 }, "resonance": 0.1, "slope": 12 },
       "modulators": [
         {
@@ -1232,7 +1250,7 @@ This appendix is informative. Each example is a real file in the repository’s 
 
 Reading it from top to bottom:
 
-- **`format` and `version`** identify the document. A reader rejects any other major version.
+- **`format` and `version`** identify the document. A reader of version 2 rejects a major version above 2, and reads version 1.
 - **`requires`** lists the three features the instrument uses: `osif.filter` for its filter and `bright`, `osif.modulation` for `spread`, a random modulator, and `osif.polyphony` for overlapping notes. A core player skips the instrument and says why (section 4).
 - **`audio`** records the decoded audio: 97,356 frames of 16-bit mono at 44.1 kHz. A reader compares every field with STREAMINFO before it uses a single frame position (section 3).
 - **`regions`** cut the audio into two notes. `low` covers frames 0 to 48,720 and `high` the frames after it. Each loop runs to the end of its region, so the sound after the attack repeats for as long as the voice lasts.
@@ -1255,7 +1273,7 @@ Exported to XI at its reference tempo of 120 BPM, the instrument keeps its two r
 ```json
 {
   "format": "OSIF",
-  "version": "1.0.4",
+  "version": "2.0.0",
   "audio": {
     "sampleRate": 44100,
     "channels": 1,
@@ -1341,7 +1359,7 @@ Exported to XI, `break` fits in one file, since its 9 regions are within the lim
 ```json
 {
   "format": "OSIF",
-  "version": "1.0.4",
+  "version": "2.0.0",
   "audio": {
     "sampleRate": 44100,
     "channels": 1,
@@ -1395,7 +1413,7 @@ Exported to XI, `break` fits in one file, since its 9 regions are within the lim
 - **Root frequency.** A region that holds exactly one cycle of a waveform sounds at the sample rate divided by the cycle length: 44,100 / 600 = 73.5 Hz. The root is written in Hz because 73.5 Hz falls between keys. The nearest key, 38, is 73.42 Hz, and the `key` form would need `cents` of about 1.975.
 - **Loop.** The loop covers the whole region, from 0 to 600, so the voice repeats the cycle for as long as it lasts. The waveform was generated as an exact period, so its last frame leads into its first without a seam.
 - **Length.** Any cycle length works, and the root follows from it. A cycle of 2,048 frames at 44.1 kHz has a root of 21.533203125 Hz, and one of 256 frames at 48 kHz a root of 187.5 Hz.
-- **Ending the voice.** The loop never ends, so something else must end the voice. Here `amp`, an ADSR on volume, has a release stage, and the voice ends when the release reaches zero. Without a release stage or `fadeout`, the voice would end at note-off (section 7).
+- **Ending the voice.** The loop never ends, so something else must end the voice. Here `amp`, an ADSR on volume, has a release stage, and the voice ends when the release reaches zero. Without a release stage or `fadeOut`, the voice would end at note-off (section 7).
 - **Several cycles in one file.** A collection of waveforms is stored as consecutive regions, each with its own loop, and each instrument maps the one it plays. Scanning between waveforms during a note is deferred to a later version (section 12).
 
 How a player resamples a short cycle to other pitches, and how much aliasing it allows, is implementation-defined (section 1). This is a core instrument, so it has no `requires`, every player plays it, and it exports to XI with its region, loop, ADSR and vibrato, the ADSR baked into the volume envelope and the sine vibrato written as auto-vibrato.

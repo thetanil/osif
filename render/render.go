@@ -1,5 +1,5 @@
 // Package render is the OSIF reference renderer (section 11): it renders notes
-// played on one instrument offline to PCM. It is a full player of version 1.0:
+// played on one instrument offline to PCM. It is a full player of version 2.0:
 // it implements the core and every feature of section 4.
 //
 // Its audio output is informative. Interpolation, resampling, the pan law and
@@ -54,7 +54,7 @@ type Result struct {
 	Channels [][]float64
 	// Ignored lists features that were not rendered, each as a JSON Pointer
 	// into the document with a reason. The renderer implements every feature
-	// of version 1.0, so it is empty; it is kept so that the test vectors
+	// of version 2.0, so it is empty; it is kept so that the test vectors
 	// keep their shape.
 	Ignored []Ignored
 	Trace   *Trace
