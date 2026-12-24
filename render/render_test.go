@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/thetanil/osif/osif"
+	"github.com/thetanil/osif/osifmeta"
 	"github.com/thetanil/osif/rng"
 )
 
@@ -17,20 +18,20 @@ const rate = 1000
 // i+1, so the frame a voice plays can be read back from the output.
 func rampFile(t *testing.T, frames int, doc string) *osif.File {
 	t.Helper()
-	d := &osif.Document{}
+	d := &osifmeta.Document{}
 	if err := json.Unmarshal([]byte(doc), d); err != nil {
 		t.Fatal(err)
 	}
 	d.Format, d.Version = "OSIF", "0.1.0"
-	d.Audio = osif.Audio{SampleRate: rate, Channels: 1, BitsPerSample: 16, Frames: int64(frames)}
-	if err := osif.Validate(d); err != nil {
+	d.Audio = osifmeta.Audio{SampleRate: rate, Channels: 1, BitsPerSample: 16, Frames: int64(frames)}
+	if err := osifmeta.Validate(d); err != nil {
 		t.Fatal(err)
 	}
 	s := make([]int32, frames)
 	for i := range s {
 		s[i] = int32(i + 1)
 	}
-	return &osif.File{Info: osif.Info{Doc: d, Audio: d.Audio}, Samples: [][]int32{s}}
+	return &osif.File{Info: osifmeta.Info{Doc: d, Audio: d.Audio}, Samples: [][]int32{s}}
 }
 
 // played converts output samples back to the frame numbers that produced them.
@@ -346,7 +347,7 @@ func TestOnceAndFreeLFO(t *testing.T) {
 }
 
 // traceAt returns the control values of voice v at sec, for a 100 Hz trace.
-func traceAt(v *VoiceTrace, sec float64) TracePt { return v.Points[int(math.Round(sec*100))] }
+func traceAt(v *VoiceTrace, sec float64) TracePoint { return v.Points[int(math.Round(sec*100))] }
 
 func near(t *testing.T, name string, got, want float64) {
 	t.Helper()

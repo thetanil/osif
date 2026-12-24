@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/thetanil/osif/osif"
+	"github.com/thetanil/osif/osifmeta"
 )
 
 const dcRate = 48000
@@ -14,20 +15,20 @@ const dcRate = 48000
 // waveFile returns a mono file at 48 kHz whose frames come from wave.
 func waveFile(t *testing.T, frames int, doc string, wave func(i int) float64) *osif.File {
 	t.Helper()
-	d := &osif.Document{}
+	d := &osifmeta.Document{}
 	if err := json.Unmarshal([]byte(doc), d); err != nil {
 		t.Fatal(err)
 	}
 	d.Format, d.Version = "OSIF", "0.1.0"
-	d.Audio = osif.Audio{SampleRate: dcRate, Channels: 1, BitsPerSample: 16, Frames: int64(frames)}
-	if err := osif.Validate(d); err != nil {
+	d.Audio = osifmeta.Audio{SampleRate: dcRate, Channels: 1, BitsPerSample: 16, Frames: int64(frames)}
+	if err := osifmeta.Validate(d); err != nil {
 		t.Fatal(err)
 	}
 	s := make([]int32, frames)
 	for i := range s {
 		s[i] = int32(math.Round(wave(i) * 16384))
 	}
-	return &osif.File{Info: osif.Info{Doc: d, Audio: d.Audio}, Samples: [][]int32{s}}
+	return &osif.File{Info: osifmeta.Info{Doc: d, Audio: d.Audio}, Samples: [][]int32{s}}
 }
 
 func full(int) float64 { return 1 }

@@ -19,6 +19,7 @@ import (
 	"strings"
 
 	"github.com/thetanil/osif/osif"
+	"github.com/thetanil/osif/osifmeta"
 	"github.com/thetanil/osif/render"
 	"github.com/thetanil/osif/wav"
 )
@@ -31,10 +32,10 @@ func (n *noteFlags) Set(s string) error { *n = append(*n, s); return nil }
 // noteJSON is one entry of a notes file. Times use the document's time value
 // form, {"seconds": s} or {"beats": [n, d]}.
 type noteJSON struct {
-	Key      int             `json:"key"`
-	Velocity *float64        `json:"velocity"`
-	Start    osif.TimeValue  `json:"start"`
-	Duration *osif.TimeValue `json:"duration"`
+	Key      int                 `json:"key"`
+	Velocity *float64            `json:"velocity"`
+	Start    osifmeta.TimeValue  `json:"start"`
+	Duration *osifmeta.TimeValue `json:"duration"`
 }
 
 func main() {

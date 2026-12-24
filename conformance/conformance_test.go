@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/thetanil/osif/osif"
+	"github.com/thetanil/osif/osifmeta"
 	"github.com/thetanil/osif/rng"
 )
 
@@ -71,7 +72,7 @@ func TestSynthSource(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := &osif.Document{}
+	want := &osifmeta.Document{}
 	if err := json.Unmarshal(raw, want); err != nil {
 		t.Fatal(err)
 	}

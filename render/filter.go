@@ -3,7 +3,7 @@ package render
 import (
 	"math"
 
-	"github.com/thetanil/osif/osif"
+	"github.com/thetanil/osif/osifmeta"
 )
 
 // MaxFilterQ is the Q of the filter's resonant stage at a resonance of 1.
@@ -101,7 +101,7 @@ func (r *renderer) filterCoefs(v *voice, cutoff, res float64) (g, k1, k2 float64
 }
 
 // process filters one sample of one channel.
-func (fs *filterState) process(x, g, k1, k2 float64, f *osif.Filter) float64 {
+func (fs *filterState) process(x, g, k1, k2 float64, f *osifmeta.Filter) float64 {
 	y := fs.stage[0].tick(x, g, k1, f.Mode)
 	if f.SlopeOrDefault() == 24 {
 		y = fs.stage[1].tick(y, g, k2, f.Mode)

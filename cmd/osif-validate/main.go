@@ -35,7 +35,7 @@ import (
 	"github.com/mewkiz/flac"
 	"github.com/mewkiz/flac/meta"
 	"github.com/thetanil/osif/docrules"
-	"github.com/thetanil/osif/osif"
+	"github.com/thetanil/osif/osifmeta"
 	"github.com/thetanil/osif/schema"
 )
 
@@ -164,7 +164,7 @@ func readContainer(data []byte) ([]byte, *docrules.StreamInfo, error) {
 	var doc []byte
 	n := 0
 	for _, b := range stream.Blocks {
-		if app, ok := b.Body.(*meta.Application); ok && app.ID == osif.AppID {
+		if app, ok := b.Body.(*meta.Application); ok && app.ID == osifmeta.AppID {
 			doc = app.Data
 			n++
 		}

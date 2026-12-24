@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/thetanil/osif/osif"
+	"github.com/thetanil/osif/osifmeta"
 )
 
 func TestPrintInfo(t *testing.T) {
@@ -56,7 +56,7 @@ func TestPrintInfo(t *testing.T) {
 	if err := printInfo(&out, &errOut, []string{good}, true, false); err != nil {
 		t.Fatal(err)
 	}
-	info, err := osif.ReadInfoFile(good)
+	info, err := osifmeta.ReadInfoFile(good)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -70,10 +70,10 @@ func TestPrintInfo(t *testing.T) {
 }
 
 func TestSummaryListsFewInstruments(t *testing.T) {
-	doc := &osif.Document{Version: "1.0.0", Audio: osif.Audio{SampleRate: 100, Channels: 1, BitsPerSample: 16, Frames: 50}}
-	doc.Regions = make([]osif.Region, 1)
+	doc := &osifmeta.Document{Version: "1.0.0", Audio: osifmeta.Audio{SampleRate: 100, Channels: 1, BitsPerSample: 16, Frames: 50}}
+	doc.Regions = make([]osifmeta.Region, 1)
 	for _, id := range []string{"a", "b", "c", "d", "e", "f"} {
-		doc.Instruments = append(doc.Instruments, osif.Instrument{ID: id})
+		doc.Instruments = append(doc.Instruments, osifmeta.Instrument{ID: id})
 	}
 	want := "OSIF 1.0.0, 100 Hz, 1 ch, 16 bit, 0.500 s, 1 region, 6 instruments (a, b, c, d, 2 more)"
 	if got := summary(doc); got != want {

@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/thetanil/osif/osif"
+	"github.com/thetanil/osif/osifmeta"
 )
 
 // maxListed is how many instrument ids a summary names.
@@ -37,7 +38,7 @@ func printInfo(stdout, stderr io.Writer, files []string, asJSON, verify bool) er
 }
 
 func infoLine(path string, asJSON, verify bool) (string, error) {
-	var doc *osif.Document
+	var doc *osifmeta.Document
 	var raw []byte
 	if verify {
 		f, err := osif.ReadFile(path)
@@ -46,7 +47,7 @@ func infoLine(path string, asJSON, verify bool) (string, error) {
 		}
 		doc, raw = f.Doc, f.RawDoc
 	} else {
-		info, err := osif.ReadInfoFile(path)
+		info, err := osifmeta.ReadInfoFile(path)
 		if err != nil {
 			return "", err
 		}
@@ -68,7 +69,7 @@ func infoLine(path string, asJSON, verify bool) (string, error) {
 
 // summary describes a document in one line. The reader has checked that its
 // audio object matches the FLAC stream.
-func summary(doc *osif.Document) string {
+func summary(doc *osifmeta.Document) string {
 	a := doc.Audio
 	s := fmt.Sprintf("OSIF %s, %d Hz, %d ch, %d bit, %.3f s, %s, %s",
 		doc.Version, a.SampleRate, a.Channels, a.BitsPerSample, float64(a.Frames)/float64(a.SampleRate),

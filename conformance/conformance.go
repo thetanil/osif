@@ -22,6 +22,7 @@ import (
 	"path/filepath"
 
 	"github.com/thetanil/osif/osif"
+	"github.com/thetanil/osif/osifmeta"
 	"github.com/thetanil/osif/render"
 )
 
@@ -52,10 +53,10 @@ type Case struct {
 // NoteSpec is a note with times as time values, {"seconds": s} or
 // {"beats": [n, d]}, as in the notes files of osif-render.
 type NoteSpec struct {
-	Key      int             `json:"key"`
-	Velocity *float64        `json:"velocity,omitempty"`
-	Start    osif.TimeValue  `json:"start"`
-	Duration *osif.TimeValue `json:"duration,omitempty"`
+	Key      int                 `json:"key"`
+	Velocity *float64            `json:"velocity,omitempty"`
+	Start    osifmeta.TimeValue  `json:"start"`
+	Duration *osifmeta.TimeValue `json:"duration,omitempty"`
 }
 
 // Expected is the contents of expected/<name>.json.

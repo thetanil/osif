@@ -18,6 +18,7 @@ import (
 	"sort"
 
 	"github.com/thetanil/osif/osif"
+	"github.com/thetanil/osif/osifmeta"
 )
 
 // Note is one note to render. Times are in seconds.
@@ -153,12 +154,12 @@ func (m *rtMod) localT(t float64) float64 {
 type voice struct {
 	noteIndex uint32
 	note      Note
-	region    *osif.Region
+	region    *osifmeta.Region
 	regLen    int64
-	loop      *osif.Loop // the loop playing now: sustainLoop until note-off, then loop
-	inSustain bool       // playing in the region's sustain loop
-	start     int64      // output sample of note-on
-	offAt     int64      // output sample of note-off
+	loop      *osifmeta.Loop // the loop playing now: sustainLoop until note-off, then loop
+	inSustain bool           // playing in the region's sustain loop
+	start     int64          // output sample of note-on
+	offAt     int64          // output sample of note-off
 	keyHz     float64
 	velFactor float64 // velocity scaling of volume (section 7)
 	ratio     float64 // key ratio before pitch modulation
@@ -186,16 +187,16 @@ type voice struct {
 
 type renderer struct {
 	f         *osif.File
-	inst      *osif.Instrument
+	inst      *osifmeta.Instrument
 	instPath  string
 	bpm       float64
 	outRate   float64
-	fadeout   float64      // seconds; 0 means none
-	declick   float64      // Declick in output samples, or 0 with Options.NoDeclick
-	smooth    float64      // coefficient of each gain filter: 1 means no smoothing
-	centsSlew float64      // largest change of pitch in one sample, in cents
-	filter    *osif.Filter // nil when the instrument has none, or it is off
-	tuning    *osif.Tuning
+	fadeout   float64          // seconds; 0 means none
+	declick   float64          // Declick in output samples, or 0 with Options.NoDeclick
+	smooth    float64          // coefficient of each gain filter: 1 means no smoothing
+	centsSlew float64          // largest change of pitch in one sample, in cents
+	filter    *osifmeta.Filter // nil when the instrument has none, or it is off
+	tuning    *osifmeta.Tuning
 	opt       Options
 }
 
@@ -204,7 +205,7 @@ type renderer struct {
 //
 // f must come from osif.Read or osif.ReadFile, which validate it. Render
 // relies on that and does not check the document again. It returns
-// osif.ErrSkipped for an instrument that requires an extension or a feature of
+// osifmeta.ErrSkipped for an instrument that requires an extension or a feature of
 // a later version, and an error for a note that is out of range.
 //
 // A file is untrusted input, and Render treats it so: no document that
@@ -417,7 +418,7 @@ func (r *renderer) newVoice(n Note, noteIndex uint32, at, off int64) *voice {
 		case "adsr":
 			rt = newADSR(m, r.bpm, reg.OneShot)
 		case "lfo":
-			rt = newLFO(m, r.bpm, osif.UnipolarTarget(m.Target), transport, seed, noteIndex, uint32(mi))
+			rt = newLFO(m, r.bpm, osifmeta.UnipolarTarget(m.Target), transport, seed, noteIndex, uint32(mi))
 		case "tracking":
 			rt = newTracking(m, n)
 		case "random":

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/thetanil/osif/osif"
+	"github.com/thetanil/osif/osifmeta"
 )
 
 func TestExamplesPass(t *testing.T) {
@@ -37,7 +37,7 @@ func TestRejects(t *testing.T) {
 	if bytes.Equal(bad, doc) {
 		t.Fatalf("tone document has no sampleRate of 44100: %s", doc)
 	}
-	mismatched, err := osif.Embed(tone, bad)
+	mismatched, err := osifmeta.Embed(tone, bad)
 	if err != nil {
 		t.Fatal(err)
 	}

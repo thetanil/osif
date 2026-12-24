@@ -4,10 +4,10 @@ package render
 // other implementations (section 11, What is normative). Times are seconds
 // after note-on.
 type Trace struct {
-	Instrument string        `json:"instrument"`
-	Tempo      float64       `json:"tempo"`
-	ControlHz  float64       `json:"controlRate"`
-	Voices     []*VoiceTrace `json:"voices"`
+	Instrument  string        `json:"instrument"`
+	Tempo       float64       `json:"tempo"`
+	ControlRate float64       `json:"controlRate"`
+	Voices      []*VoiceTrace `json:"voices"`
 }
 
 // VoiceTrace describes one voice and its control values over time.
@@ -21,17 +21,17 @@ type VoiceTrace struct {
 	Frames    [2]int64  `json:"frames"`
 	Loop      *[2]int64 `json:"loop,omitempty"`
 	// SustainLoop is the region's sustainLoop, which plays until note-off.
-	SustainLoop *[2]int64 `json:"sustainLoop,omitempty"`
-	Reverse     bool      `json:"reverse,omitempty"`
-	KeyHz       float64   `json:"keyHz"`
-	RootHz      float64   `json:"rootHz"`
-	Ratio       float64   `json:"ratio"`
-	Modulators  []string  `json:"modulators"`
-	Points      []TracePt `json:"points"`
+	SustainLoop *[2]int64    `json:"sustainLoop,omitempty"`
+	Reverse     bool         `json:"reverse,omitempty"`
+	KeyHz       float64      `json:"keyHz"`
+	RootHz      float64      `json:"rootHz"`
+	Ratio       float64      `json:"ratio"`
+	Modulators  []string     `json:"modulators"`
+	Points      []TracePoint `json:"points"`
 }
 
-// TracePt is one sample of control values.
-type TracePt struct {
+// TracePoint is the control values of one voice at one time.
+type TracePoint struct {
 	T float64 `json:"t"`
 	// Mods holds v for each modulator listed in VoiceTrace.Modulators.
 	Mods   []float64 `json:"mods"`
@@ -45,7 +45,7 @@ type TracePt struct {
 }
 
 func (r *renderer) newTrace() *Trace {
-	return &Trace{Instrument: r.inst.ID, Tempo: r.bpm, ControlHz: r.opt.TraceRate, Voices: []*VoiceTrace{}}
+	return &Trace{Instrument: r.inst.ID, Tempo: r.bpm, ControlRate: r.opt.TraceRate, Voices: []*VoiceTrace{}}
 }
 
 func (r *renderer) newVoiceTrace(v *voice) *VoiceTrace {
@@ -61,7 +61,7 @@ func (r *renderer) newVoiceTrace(v *voice) *VoiceTrace {
 		RootHz:     v.region.RootHz(),
 		Ratio:      v.ratio,
 		Modulators: []string{},
-		Points:     []TracePt{},
+		Points:     []TracePoint{},
 	}
 	if l := v.region.Loop; l != nil {
 		vt.Loop = &[2]int64{l.Start, l.End}
@@ -76,7 +76,7 @@ func (r *renderer) newVoiceTrace(v *voice) *VoiceTrace {
 }
 
 func (vt *VoiceTrace) add(t float64, v *voice, c ctl, filter bool) {
-	p := TracePt{T: t, Volume: c.vol, Pan: c.pan, Pitch: c.cents, Mods: make([]float64, len(v.mods))}
+	p := TracePoint{T: t, Volume: c.vol, Pan: c.pan, Pitch: c.cents, Mods: make([]float64, len(v.mods))}
 	for i, m := range v.mods {
 		p.Mods[i] = m.val
 	}

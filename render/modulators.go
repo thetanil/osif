@@ -3,7 +3,7 @@ package render
 import (
 	"math"
 
-	"github.com/thetanil/osif/osif"
+	"github.com/thetanil/osif/osifmeta"
 	"github.com/thetanil/osif/rng"
 )
 
@@ -31,7 +31,7 @@ type pointsEnv struct {
 	relT, relLT                           float64
 }
 
-func newPointsEnv(m *osif.Modulator, bpm float64, oneShot bool) *pointsEnv {
+func newPointsEnv(m *osifmeta.Modulator, bpm float64, oneShot bool) *pointsEnv {
 	e := &pointsEnv{sus: -1, susLoopA: -1, susLoopB: -1, loopA: -1, loopB: -1}
 	for _, p := range m.Points {
 		e.times = append(e.times, p.Time.SecondsAt(bpm))
@@ -159,7 +159,7 @@ type lfo struct {
 // at rates where no two samples share a cycle anyway.
 const maxRandomSkip = 1 << 12
 
-func newLFO(m *osif.Modulator, bpm float64, unipolar bool, transport float64, seed, noteIndex, modIndex uint32) *lfo {
+func newLFO(m *osifmeta.Modulator, bpm float64, unipolar bool, transport float64, seed, noteIndex, modIndex uint32) *lfo {
 	l := &lfo{
 		shape:     m.Shape,
 		trigger:   m.Trigger,
@@ -279,7 +279,7 @@ type ahdEnv struct {
 	attack, hold, decay float64
 }
 
-func newAHD(m *osif.Modulator, bpm float64) *ahdEnv {
+func newAHD(m *osifmeta.Modulator, bpm float64) *ahdEnv {
 	return &ahdEnv{attack: m.Attack.SecondsAt(bpm), hold: m.Hold.SecondsAt(bpm), decay: m.Decay.SecondsAt(bpm)}
 }
 
@@ -313,7 +313,7 @@ type adsrEnv struct {
 	relLevel float64
 }
 
-func newADSR(m *osif.Modulator, bpm float64, oneShot bool) *adsrEnv {
+func newADSR(m *osifmeta.Modulator, bpm float64, oneShot bool) *adsrEnv {
 	return &adsrEnv{
 		attack:  m.Attack.SecondsAt(bpm),
 		decay:   m.Decay.SecondsAt(bpm),
@@ -374,7 +374,7 @@ func (constMod) hasRelease() bool        { return false }
 // newTracking maps the note's key or velocity linearly from the in range to
 // the out range, clamped to the out range. An in range of zero width is a
 // step: out[0] below it, out[1] at or above it.
-func newTracking(m *osif.Modulator, n Note) constMod {
+func newTracking(m *osifmeta.Modulator, n Note) constMod {
 	src := n.Velocity
 	if m.Source == "note" {
 		src = float64(n.Key)
@@ -395,7 +395,7 @@ func newTracking(m *osif.Modulator, n Note) constMod {
 
 // newRandom takes the first output of the modulator's own generator and maps
 // it to the out range (section 9.7).
-func newRandom(m *osif.Modulator, seed, noteIndex, modIndex uint32) constMod {
+func newRandom(m *osifmeta.Modulator, seed, noteIndex, modIndex uint32) constMod {
 	u := rng.New(seed, noteIndex, modIndex).Float()
 	return constMod{m.Out[0] + u*(m.Out[1]-m.Out[0])}
 }

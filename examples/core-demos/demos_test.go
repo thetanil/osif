@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/thetanil/osif/osif"
+	"github.com/thetanil/osif/osifmeta"
 	"github.com/thetanil/osif/render"
 )
 
@@ -15,10 +16,10 @@ type demo struct {
 	Name       string `json:"name"`
 	Instrument string `json:"instrument"`
 	Notes      []struct {
-		Key      int             `json:"key"`
-		Velocity *float64        `json:"velocity"`
-		Start    osif.TimeValue  `json:"start"`
-		Duration *osif.TimeValue `json:"duration"`
+		Key      int                 `json:"key"`
+		Velocity *float64            `json:"velocity"`
+		Start    osifmeta.TimeValue  `json:"start"`
+		Duration *osifmeta.TimeValue `json:"duration"`
 	} `json:"notes"`
 }
 

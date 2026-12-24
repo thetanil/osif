@@ -113,7 +113,7 @@ func TestPackFLAC(t *testing.T) {
 		t.Fatal(err)
 	}
 	blocks, audio := mustSplit(t, tone)
-	info, err := ReadInfo(bytes.NewReader(tone))
+	info, err := osifmeta.ReadInfo(bytes.NewReader(tone))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -247,7 +247,7 @@ func TestPackKeepsDocumentVersion(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	info, err := ReadInfo(bytes.NewReader(data))
+	info, err := osifmeta.ReadInfo(bytes.NewReader(data))
 	if err != nil {
 		t.Fatal(err)
 	}
