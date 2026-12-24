@@ -197,7 +197,7 @@ func TestReaderRejects(t *testing.T) {
 			m["audio"] = a
 		}, "md5"},
 		{"rate mismatch", func(m map[string]any) { a := m["audio"].(osifmeta.Audio); a.SampleRate = 48000; m["audio"] = a }, "sampleRate"},
-		{"major version", func(m map[string]any) { m["version"] = "2.0.0" }, "major version 2"},
+		{"major version", func(m map[string]any) { m["version"] = "3.0.0" }, "major version 3"},
 		{"a draft other than 0.1.0", func(m map[string]any) { m["version"] = "0.2.0" }, "major version 0"},
 		{"bad format", func(m map[string]any) { m["format"] = "XI" }, "format"},
 		{"region past end", func(m map[string]any) {
@@ -287,8 +287,6 @@ func TestReaderRejects(t *testing.T) {
 	}
 }
 
-// TestValidateDocument checks that osifmeta.Validate, called on a document built in
-// code, runs the docrules checks as well as its own.
 func TestExactlyOneOSIFBlock(t *testing.T) {
 	data := build(t, [][]int32{sine(100, 44100, 440, 0.5)}, testDoc, nil)
 	// Add a second OSIF block after STREAMINFO by hand.
@@ -322,12 +320,6 @@ func TestExactlyOneOSIFBlock(t *testing.T) {
 	}
 }
 
-// TestValidateRenderedFields checks the fields the renderer reads from the
-// filter, the tuning map and tracking and random modulators.
-// TestSkipsLaterFeatureUnchecked reads a document from a later minor version.
-// One instrument requires a feature this version does not define and holds
-// values it does not define either. The reader skips that instrument without
-// checking it, loads the rest, and keeps the instrument as stored (section 4).
 // lyingFile returns a file whose STREAMINFO, and the document's audio object
 // with it, claim a format the audio frames do not have. patch edits the eight
 // STREAMINFO bytes that pack the sample rate, channels, bits per sample and

@@ -32,7 +32,7 @@ const Latest = docrules.Version
 var files embed.FS
 
 // versions lists the embedded schemas, oldest first.
-var versions = []string{"0.1.0", "1.0.0", "1.0.1", "1.0.2", Latest}
+var versions = []string{"0.1.0", "1.0.0", "1.0.1", "1.0.2", "1.0.4", Latest}
 
 // Versions returns the versions that have an embedded schema, oldest first.
 func Versions() []string { return slices.Clone(versions) }

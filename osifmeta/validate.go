@@ -262,8 +262,8 @@ func (v *validator) modulator(p string, m *Modulator) {
 		}
 	case "tracking", "random":
 		if m.Type == "tracking" {
-			if m.Source != "note" && m.Source != "velocity" {
-				v.addf(p+"/source", "must be note or velocity")
+			if m.Source != SourceKey && m.Source != SourceVelocity {
+				v.addf(p+"/source", "must be key or velocity (before version 2, note or velocity)")
 			}
 			if m.In == nil {
 				v.addf(p+"/in", "is required")

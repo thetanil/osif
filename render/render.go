@@ -254,8 +254,8 @@ func Render(f *osif.File, instrumentID string, notes []Note, opt Options) (*Resu
 	if opt.NoDeclick {
 		r.declick, r.smooth, r.centsSlew = 0, 1, math.Inf(1)
 	}
-	if inst.Voice != nil && inst.Voice.Fadeout != nil {
-		r.fadeout = inst.Voice.Fadeout.SecondsAt(r.bpm)
+	if inst.Voice != nil && inst.Voice.FadeOut != nil {
+		r.fadeout = inst.Voice.FadeOut.SecondsAt(r.bpm)
 	}
 	for _, n := range notes {
 		if n.Key < 0 || n.Key > 127 {

@@ -376,7 +376,7 @@ func (constMod) hasRelease() bool        { return false }
 // step: out[0] below it, out[1] at or above it.
 func newTracking(m *osifmeta.Modulator, n Note) constMod {
 	src := n.Velocity
-	if m.Source == "note" {
+	if m.Source == osifmeta.SourceKey {
 		src = float64(n.Key)
 	}
 	in, out := *m.In, *m.Out

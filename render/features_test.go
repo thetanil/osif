@@ -147,7 +147,7 @@ func TestComplexModulators(t *testing.T) {
 	// time, and an LFO on mod.rate speeds it while it is high.
 	mods = `,"modulators":[
 		{"id":"env","type":"ahd","target":"pitch","amount":100,"attack":{"seconds":1},"hold":{"seconds":1},"decay":{"seconds":0}},
-		{"id":"fast","type":"tracking","target":"mod.rate","of":"env","amount":2,"source":"note","in":[0,127],"out":[1,1]}]`
+		{"id":"fast","type":"tracking","target":"mod.rate","of":"env","amount":2,"source":"key","in":[0,127],"out":[1,1]}]`
 	f = rampFile(t, 2000, doc(`{"id":"r","start":0,"end":2000}`, "1", mods))
 	res = render(t, f, []Note{note(0, 0.6)}, Options{TraceRate: 100})
 	v := res.Trace.Voices[0]

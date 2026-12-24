@@ -66,6 +66,20 @@ const (
 
 // Document is the JSON object stored in a file (section 4). Unknown fields are
 // ignored, as the specification requires within a major version.
+//
+// The model has one form, that of version 2, whatever Version says. Version 2
+// renamed two things and changed nothing else (section 4, Versioning), and
+// decoding a document of version 1 or of the 0.1.0 draft applies the renames:
+//
+//   - voice.fadeout becomes Voice.FadeOut.
+//   - A tracking source of "note" becomes SourceKey.
+//
+// A name of the other version is not read as its counterpart. In a version 2
+// document "fadeout" is an unknown field, which a reader ignores, and "note"
+// is an unknown source, which Validate rejects.
+//
+// Encoding a Document writes the names of version 2. Set Version to a version
+// 2 number before writing out a document that was read from an older file.
 type Document struct {
 	Format      string                     `json:"format"`
 	Version     string                     `json:"version"`
@@ -263,8 +277,27 @@ type KeymapEntry struct {
 // Voice sets voice behaviour (section 7).
 type Voice struct {
 	MaxVoices      *int       `json:"maxVoices,omitempty"`
-	Fadeout        *TimeValue `json:"fadeout,omitempty"`
+	FadeOut        *TimeValue `json:"fadeOut,omitempty"`
 	VelocityAmount *float64   `json:"velocityAmount,omitempty"`
+
+	// fadeoutV1 holds "fadeout", the name of FadeOut before version 2, until
+	// ParseDocument knows the document's version.
+	fadeoutV1 *TimeValue
+}
+
+// UnmarshalJSON decodes the voice object, and keeps the fadeout under its
+// version 1 name aside for ParseDocument.
+func (v *Voice) UnmarshalJSON(b []byte) error {
+	type plain Voice
+	aux := struct {
+		*plain
+		FadeoutV1 *TimeValue `json:"fadeout"`
+	}{plain: (*plain)(v)}
+	if err := json.Unmarshal(b, &aux); err != nil {
+		return err
+	}
+	v.fadeoutV1 = aux.FadeoutV1
+	return nil
 }
 
 // Tempo is {"bpm": n}.

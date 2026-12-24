@@ -8,6 +8,8 @@ import (
 	"testing"
 )
 
+// TestValidateDocument checks that Validate, called on a document built in
+// code, runs the docrules checks as well as its own.
 func TestValidateDocument(t *testing.T) {
 	doc := &Document{
 		Format: "OSIF", Version: "0.1.0",
@@ -77,6 +79,8 @@ func TestRootAndTime(t *testing.T) {
 	}
 }
 
+// TestValidateRenderedFields checks the fields the renderer reads from the
+// filter, the tuning map and tracking and random modulators.
 func TestValidateRenderedFields(t *testing.T) {
 	base := func() *Document {
 		return &Document{
@@ -152,6 +156,10 @@ func TestValidateRenderedFields(t *testing.T) {
 	}
 }
 
+// TestSkipsLaterFeatureUnchecked reads a document from a later minor version.
+// One instrument requires a feature this version does not define and holds
+// values it does not define either. The reader skips that instrument without
+// checking it, loads the rest, and keeps the instrument as stored (section 4).
 func TestSkipsLaterFeatureUnchecked(t *testing.T) {
 	later := `{"id":"new","requires":["osif.grain"],"keymap":"all","volume":7,` +
 		`"modulators":[{"id":"m","type":"grain","target":"position","rate":"fast"}]}`
@@ -227,4 +235,53 @@ func mustTuning(s string) *Tuning {
 		panic(err)
 	}
 	return t
+}
+
+// TestNamesOfEachVersion reads the two names that version 2 changed, from
+// documents of each version. All arrive in the one form of the model, and a
+// name of the wrong version is not read as its counterpart.
+func TestNamesOfEachVersion(t *testing.T) {
+	doc := func(version, fade, source string) string {
+		return `{"format":"OSIF","version":"` + version + `",
+			"audio":{"sampleRate":44100,"channels":1,"bitsPerSample":16,"frames":100,"md5":"9e107d9d372bb6826bd81d3542a419d6"},
+			"regions":[{"id":"a","start":0,"end":100}],
+			"instruments":[{"id":"i","keymap":[{"keys":[0,127],"region":"a"}],
+				"requires":["osif.modulation"],"voice":{"` + fade + `":{"seconds":0.5}},
+				"modulators":[{"id":"m","type":"tracking","target":"pan","amount":1,"source":"` + source + `","in":[0,127],"out":[-1,1]}]}]}`
+	}
+	for _, c := range []struct {
+		version, fade, source string
+		wantFade              bool   // the fadeout is read
+		wantErr               string // "" means the document is valid
+	}{
+		{"0.1.0", "fadeout", "note", true, ""},
+		{"1.0.4", "fadeout", "note", true, ""},
+		{"2.0.0", "fadeOut", "key", true, ""},
+		// The other version's name for the fadeout is an unknown field.
+		{"1.0.4", "fadeOut", "note", false, ""},
+		{"2.0.0", "fadeout", "key", false, ""},
+		// The other version's name for the source is an unknown value.
+		{"1.0.4", "fadeout", "key", true, "/modulators/0/source"},
+		{"2.0.0", "fadeOut", "note", true, "/modulators/0/source"},
+	} {
+		name := c.version + " " + c.fade + " " + c.source
+		d, err := ParseDocument([]byte(doc(c.version, c.fade, c.source)))
+		if err != nil {
+			t.Errorf("%s: %v", name, err)
+			continue
+		}
+		in := &d.Instruments[0]
+		if got := in.Voice.FadeOut != nil; got != c.wantFade {
+			t.Errorf("%s: fadeout read = %v, want %v", name, got, c.wantFade)
+		}
+		err = Validate(d)
+		switch {
+		case c.wantErr == "" && err != nil:
+			t.Errorf("%s: want valid, got %v", name, err)
+		case c.wantErr == "" && in.Modulators[0].Source != SourceKey:
+			t.Errorf("%s: source is %q, want %q", name, in.Modulators[0].Source, SourceKey)
+		case c.wantErr != "" && (err == nil || !strings.Contains(err.Error(), c.wantErr)):
+			t.Errorf("%s: want an error at %s, got %v", name, c.wantErr, err)
+		}
+	}
 }

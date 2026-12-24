@@ -19,7 +19,7 @@ func waveFile(t *testing.T, frames int, doc string, wave func(i int) float64) *o
 	if err := json.Unmarshal([]byte(doc), d); err != nil {
 		t.Fatal(err)
 	}
-	d.Format, d.Version = "OSIF", "0.1.0"
+	d.Format, d.Version = "OSIF", osifmeta.DraftVersion
 	d.Audio = osifmeta.Audio{SampleRate: dcRate, Channels: 1, BitsPerSample: 16, Frames: int64(frames)}
 	if err := osifmeta.Validate(d); err != nil {
 		t.Fatal(err)
@@ -106,7 +106,7 @@ func TestDeclickEnvelopeJump(t *testing.T) {
 	  "points":[{"time":{"seconds":0},"value":1},{"time":{"seconds":0.05},"value":0}]},
 	 {"id":"p","type":"points","target":"pan","amount":1,"loop":[0,1],
 	  "points":[{"time":{"seconds":0},"value":-1},{"time":{"seconds":0.03},"value":-1},{"time":{"seconds":0.031},"value":1}]}]`
-	f := waveFile(t, dcRate, doc(`{"id":"r","start":0,"end":48000,"loop":{"start":0,"end":48000}}`, `{"fadeout":{"seconds":0.001}}`, mods), full)
+	f := waveFile(t, dcRate, doc(`{"id":"r","start":0,"end":48000,"loop":{"start":0,"end":48000}}`, `{"fadeOut":{"seconds":0.001}}`, mods), full)
 	res := declicked(t, f, []Note{note(0, 0.5)})
 	checkSlew(t, "envelope jump", res)
 	if got := maxStep(res.Channels[1]); got > dcSlew*1.001 {
@@ -125,7 +125,7 @@ func TestDeclickPingPong(t *testing.T) {
 	// changes it no faster than the sine's own curvature allows, give or
 	// take the slowdown.
 	f := waveFile(t, 4801, doc(`{"id":"r","start":0,"end":4801,"loop":{"start":0,"end":4801,"mode":"pingpong"}}`,
-		`{"fadeout":{"seconds":0.05}}`, ""), sine)
+		`{"fadeOut":{"seconds":0.05}}`, ""), sine)
 	curve := func(ch []float64, from, to int) float64 {
 		m := 0.0
 		for i := from + 1; i < to-1; i++ {
@@ -161,11 +161,11 @@ func TestDeclickLeavesControlsAlone(t *testing.T) {
 
 func TestClickScore(t *testing.T) {
 	steep := waveFile(t, 4801, doc(`{"id":"r","start":0,"end":4801,"loop":{"start":0,"end":4801,"mode":"pingpong"}}`,
-		`{"fadeout":{"seconds":0.05}}`, ""), sine)
+		`{"fadeOut":{"seconds":0.05}}`, ""), sine)
 	held := waveFile(t, 4800, doc(`{"id":"r","start":0,"end":4800,"loop":{"start":0,"end":4800}}`, "1", ""), sine)
 	gateMods := `,"modulators":[{"id":"v","type":"points","target":"volume","amount":1,"loop":[0,1],
 	  "points":[{"time":{"seconds":0},"value":1},{"time":{"seconds":0.1},"value":0.2}]}]`
-	gate := waveFile(t, 4800, doc(`{"id":"r","start":0,"end":4800,"loop":{"start":0,"end":4800}}`, `{"fadeout":{"seconds":0.05}}`, gateMods), sine)
+	gate := waveFile(t, 4800, doc(`{"id":"r","start":0,"end":4800,"loop":{"start":0,"end":4800}}`, `{"fadeOut":{"seconds":0.05}}`, gateMods), sine)
 	for _, c := range []struct {
 		name  string
 		f     *osif.File
