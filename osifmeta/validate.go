@@ -14,12 +14,12 @@ import (
 var idPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
 
 var (
-	modTypes    = set("points", "ahd", "adsr", "lfo", "tracking", "random")
-	modTargets  = set("volume", "pan", "pitch", "cutoff", "resonance", "mod.amount", "mod.rate")
-	lfoShapes   = set("sine", "triangle", "square", "rampUp", "rampDown", "random")
-	lfoTrigger  = set("", "free", "retrigger", "once")
-	loopModes   = set("", "forward", "pingpong")
-	filterModes = set("lowpass", "highpass", "bandpass", "notch")
+	modTypes    = set(TypePoints, TypeAHD, TypeADSR, TypeLFO, TypeTracking, TypeRandom)
+	modTargets  = set(TargetVolume, TargetPan, TargetPitch, TargetCutoff, TargetResonance, TargetModAmount, TargetModRate)
+	lfoShapes   = set(ShapeSine, ShapeTriangle, ShapeSquare, ShapeRampUp, ShapeRampDown, ShapeRandom)
+	lfoTrigger  = set("", TriggerFree, TriggerRetrigger, TriggerOnce)
+	loopModes   = set("", LoopForward, LoopPingPong)
+	filterModes = set(FilterLowpass, FilterHighpass, FilterBandpass, FilterNotch)
 )
 
 func set(xs ...string) map[string]bool {
@@ -177,12 +177,10 @@ func (v *validator) instrument(p string, in *Instrument) {
 	if in.ReferenceTempo != nil && (in.ReferenceTempo.BPM <= 0 || !finite(in.ReferenceTempo.BPM)) {
 		v.addf(p+"/referenceTempo/bpm", "must be positive")
 	}
-	if f, err := in.storedFilter(); err != nil {
-		v.addf(p+"/filter", "%v", err)
-	} else if f != nil {
+	if f := in.Filter; f != nil {
 		// The fields of a filter that is off have no effect, and must still
 		// be valid (section 8). Only cutoff may then be absent.
-		off := f.Mode == "" || f.Mode == "off"
+		off := !f.Active()
 		if !off && !filterModes[f.Mode] {
 			v.addf(p+"/filter/mode", "unknown filter mode %q", f.Mode)
 		}
@@ -194,13 +192,11 @@ func (v *validator) instrument(p string, in *Instrument) {
 		if !(f.Resonance >= 0 && f.Resonance <= 1) {
 			v.addf(p+"/filter/resonance", "must be 0 to 1")
 		}
-		if f.Slope != 12 && f.Slope != 24 {
+		if s := f.SlopeOrDefault(); s != 12 && s != 24 {
 			v.addf(p+"/filter/slope", "must be 12 or 24")
 		}
 	}
-	if t, err := in.TuningSettings(); err != nil {
-		v.addf(p+"/tuning", "%v", err)
-	} else if t != nil {
+	if t := in.Tuning; t != nil {
 		if t.ReferenceHz != nil && !(*t.ReferenceHz > 0 && finite(*t.ReferenceHz)) {
 			v.addf(p+"/tuning/referenceHz", "must be positive")
 		}
@@ -315,7 +311,7 @@ func (v *validator) points(p string, m *Modulator) {
 			v.addf(fmt.Sprintf("%s/points/%d/value", p, i), "must lie within %v to %v, the range of v for target %s", lo, hi, m.Target)
 		}
 	}
-	if m.Points[0].Time.Sec(60) != 0 {
+	if m.Points[0].Time.SecondsAt(60) != 0 {
 		v.addf(p+"/points/0/time", "the first point's time must be zero")
 	}
 	if s := m.Sustain; s != nil {

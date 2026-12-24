@@ -381,7 +381,7 @@ func TestRootAndTime(t *testing.T) {
 	if err := json.Unmarshal([]byte(`{"beats":[1,4]}`), &tv); err != nil {
 		t.Fatal(err)
 	}
-	if s := tv.Sec(120); s != 0.125 {
+	if s := tv.SecondsAt(120); s != 0.125 {
 		t.Fatal(s)
 	}
 	for _, bad := range []string{`{"ms":3}`, `{"beats":[1,0]}`, `{"beats":[1.5,4]}`, `{}`} {
@@ -407,21 +407,23 @@ func TestValidateRenderedFields(t *testing.T) {
 		want string // "" means valid
 	}{
 		{func(in *Instrument) {
-			in.Filter = []byte(`{"mode":"lowpass","cutoff":{"hz":800},"resonance":0.5,"slope":24}`)
+			in.Filter = mustFilter(`{"mode":"lowpass","cutoff":{"hz":800},"resonance":0.5,"slope":24}`)
 		}, ""},
-		{func(in *Instrument) { in.Filter = []byte(`{"mode":"off"}`) }, ""},
-		{func(in *Instrument) { in.Filter = []byte(`{"mode":"lowpass"}`) }, "/filter/cutoff"},
+		{func(in *Instrument) { in.Filter = mustFilter(`{"mode":"off"}`) }, ""},
+		{func(in *Instrument) { in.Filter = mustFilter(`{"mode":"lowpass"}`) }, "/filter/cutoff"},
 		// A filter that is off has no effect, and its fields must still be valid.
-		{func(in *Instrument) { in.Filter = []byte(`{"mode":"off","cutoff":{"hz":800},"slope":24}`) }, ""},
-		{func(in *Instrument) { in.Filter = []byte(`{"mode":"off","slope":18}`) }, "/filter/slope"},
-		{func(in *Instrument) { in.Filter = []byte(`{"resonance":2}`) }, "/filter/resonance"},
-		{func(in *Instrument) { in.Filter = []byte(`{"mode":"off","cutoff":{"hz":0}}`) }, "/filter/cutoff"},
-		{func(in *Instrument) { in.Filter = []byte(`{"mode":"comb","cutoff":{"hz":800}}`) }, "/filter/mode"},
-		{func(in *Instrument) { in.Filter = []byte(`{"mode":"notch","cutoff":{"hz":800},"slope":18}`) }, "/filter/slope"},
-		{func(in *Instrument) { in.Filter = []byte(`{"mode":"notch","cutoff":{"hz":800},"resonance":2}`) }, "/filter/resonance"},
-		{func(in *Instrument) { in.Tuning = []byte(`{"referenceHz":432,"frequencies":[{"key":60,"hz":256}]}`) }, ""},
-		{func(in *Instrument) { in.Tuning = []byte(`{"referenceHz":0}`) }, "/tuning/referenceHz"},
-		{func(in *Instrument) { in.Tuning = []byte(`{"frequencies":[{"key":128,"hz":256}]}`) }, "/tuning/frequencies/0/key"},
+		{func(in *Instrument) { in.Filter = mustFilter(`{"mode":"off","cutoff":{"hz":800},"slope":24}`) }, ""},
+		{func(in *Instrument) { in.Filter = mustFilter(`{"mode":"off","slope":18}`) }, "/filter/slope"},
+		{func(in *Instrument) { in.Filter = mustFilter(`{"resonance":2}`) }, "/filter/resonance"},
+		{func(in *Instrument) { in.Filter = mustFilter(`{"mode":"off","cutoff":{"hz":0}}`) }, "/filter/cutoff"},
+		{func(in *Instrument) { in.Filter = mustFilter(`{"mode":"comb","cutoff":{"hz":800}}`) }, "/filter/mode"},
+		{func(in *Instrument) { in.Filter = mustFilter(`{"mode":"notch","cutoff":{"hz":800},"slope":18}`) }, "/filter/slope"},
+		{func(in *Instrument) { in.Filter = mustFilter(`{"mode":"notch","cutoff":{"hz":800},"resonance":2}`) }, "/filter/resonance"},
+		{func(in *Instrument) {
+			in.Tuning = mustTuning(`{"referenceHz":432,"frequencies":[{"key":60,"hz":256}]}`)
+		}, ""},
+		{func(in *Instrument) { in.Tuning = mustTuning(`{"referenceHz":0}`) }, "/tuning/referenceHz"},
+		{func(in *Instrument) { in.Tuning = mustTuning(`{"frequencies":[{"key":128,"hz":256}]}`) }, "/tuning/frequencies/0/key"},
 		{func(in *Instrument) {
 			in.Modulators = []Modulator{{ID: "m", Type: "random", Target: "volume", Amount: 1, Out: &[2]float64{-1, 1}}}
 		}, "/modulators/0/out/0"},
@@ -580,4 +582,21 @@ func TestReadDistrustsStreamInfo(t *testing.T) {
 			t.Errorf("%s: want an error naming %q, got %v", c.name, c.want, err)
 		}
 	}
+}
+
+// mustFilter and mustTuning decode the JSON form of a filter and a tuning map.
+func mustFilter(s string) *Filter {
+	f := &Filter{}
+	if err := json.Unmarshal([]byte(s), f); err != nil {
+		panic(err)
+	}
+	return f
+}
+
+func mustTuning(s string) *Tuning {
+	t := &Tuning{}
+	if err := json.Unmarshal([]byte(s), t); err != nil {
+		panic(err)
+	}
+	return t
 }

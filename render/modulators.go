@@ -34,7 +34,7 @@ type pointsEnv struct {
 func newPointsEnv(m *osif.Modulator, bpm float64, oneShot bool) *pointsEnv {
 	e := &pointsEnv{sus: -1, susLoopA: -1, susLoopB: -1, loopA: -1, loopB: -1}
 	for _, p := range m.Points {
-		e.times = append(e.times, p.Time.Sec(bpm))
+		e.times = append(e.times, p.Time.SecondsAt(bpm))
 		e.values = append(e.values, p.Value)
 	}
 	// A one-shot region runs point envelopes to their end (section 5), so
@@ -173,7 +173,7 @@ func newLFO(m *osif.Modulator, bpm float64, unipolar bool, transport float64, se
 		l.trigger = "retrigger"
 	}
 	if m.FadeIn != nil {
-		l.fadeIn = m.FadeIn.Sec(bpm)
+		l.fadeIn = m.FadeIn.SecondsAt(bpm)
 	}
 	if l.shape == "random" {
 		if l.trigger == "free" {
@@ -280,7 +280,7 @@ type ahdEnv struct {
 }
 
 func newAHD(m *osif.Modulator, bpm float64) *ahdEnv {
-	return &ahdEnv{attack: m.Attack.Sec(bpm), hold: m.Hold.Sec(bpm), decay: m.Decay.Sec(bpm)}
+	return &ahdEnv{attack: m.Attack.SecondsAt(bpm), hold: m.Hold.SecondsAt(bpm), decay: m.Decay.SecondsAt(bpm)}
 }
 
 func (e *ahdEnv) value(t float64) float64 {
@@ -315,10 +315,10 @@ type adsrEnv struct {
 
 func newADSR(m *osif.Modulator, bpm float64, oneShot bool) *adsrEnv {
 	return &adsrEnv{
-		attack:  m.Attack.Sec(bpm),
-		decay:   m.Decay.Sec(bpm),
+		attack:  m.Attack.SecondsAt(bpm),
+		decay:   m.Decay.SecondsAt(bpm),
 		sustain: m.Sustain.Level,
-		rel:     m.Release.Sec(bpm),
+		rel:     m.Release.SecondsAt(bpm),
 		oneShot: oneShot,
 	}
 }

@@ -254,7 +254,7 @@ func Render(f *osif.File, instrumentID string, notes []Note, opt Options) (*Resu
 		r.declick, r.smooth, r.centsSlew = 0, 1, math.Inf(1)
 	}
 	if inst.Voice != nil && inst.Voice.Fadeout != nil {
-		r.fadeout = inst.Voice.Fadeout.Sec(r.bpm)
+		r.fadeout = inst.Voice.Fadeout.SecondsAt(r.bpm)
 	}
 	for _, n := range notes {
 		if n.Key < 0 || n.Key > 127 {
@@ -271,12 +271,10 @@ func Render(f *osif.File, instrumentID string, notes []Note, opt Options) (*Resu
 			return nil, fmt.Errorf("the render would be longer than %d frames", int64(MaxFrames))
 		}
 	}
-	if r.filter, err = inst.FilterSettings(); err != nil {
-		return nil, err
+	if inst.Filter.Active() {
+		r.filter = inst.Filter
 	}
-	if r.tuning, err = inst.TuningSettings(); err != nil {
-		return nil, err
-	}
+	r.tuning = inst.Tuning
 	res := &Result{SampleRate: opt.SampleRate}
 	if opt.TraceRate > 0 {
 		res.Trace = r.newTrace()
@@ -319,7 +317,7 @@ func (r *renderer) run(notes []Note, tr *Trace) [][]float64 {
 			n := notes[ons[next].note]
 			off := int64(math.Round((n.Start + n.Duration) * r.outRate))
 			if v := r.newVoice(n, noteIndex, i, off); v != nil {
-				if limit := r.inst.MaxVoices(); limit > 0 {
+				if limit := r.inst.MaxVoicesOrDefault(); limit > 0 {
 					live := active[:0]
 					n := 0 // voices that count toward the limit
 					for _, a := range active {
@@ -394,13 +392,13 @@ func (r *renderer) newVoice(n Note, noteIndex uint32, at, off int64) *voice {
 	if reg.SustainLoop != nil && !reg.OneShot {
 		v.loop, v.inSustain = reg.SustainLoop, true
 	}
-	a := r.inst.VelocityAmount()
+	a := r.inst.VelocityAmountOrDefault()
 	v.velFactor = 1 - a + a*n.Velocity
 	if reg.OneShot {
 		v.offAt = -1 // one-shot regions ignore note-off
 	}
 	v.ratio = 1
-	if reg.IsPitched() {
+	if reg.PitchedOrDefault() {
 		v.ratio = v.keyHz / reg.RootHz()
 	}
 	v.baseStep = v.ratio * float64(r.f.SampleRate) / r.outRate

@@ -59,8 +59,9 @@ func (t TimeValue) MarshalJSON() ([]byte, error) {
 	return json.Marshal(map[string]float64{"seconds": s})
 }
 
-// Sec converts the value to seconds. One beat is 60/bpm seconds.
-func (t TimeValue) Sec(bpm float64) float64 {
+// SecondsAt converts the value to seconds at the given tempo. One beat is
+// 60/bpm seconds.
+func (t TimeValue) SecondsAt(bpm float64) float64 {
 	if t.Beats != nil {
 		return float64(t.Beats[0]) / float64(t.Beats[1]) * 60 / bpm
 	}

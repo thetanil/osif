@@ -128,9 +128,9 @@ func Run(dir string, c Case) (*Expected, error) {
 			vel = *n.Velocity
 		}
 		if n.Duration != nil {
-			dur = n.Duration.Sec(bpm)
+			dur = n.Duration.SecondsAt(bpm)
 		}
-		notes[i] = render.Note{Key: n.Key, Velocity: vel, Start: n.Start.Sec(bpm), Duration: dur}
+		notes[i] = render.Note{Key: n.Key, Velocity: vel, Start: n.Start.SecondsAt(bpm), Duration: dur}
 	}
 	res, err := render.Render(f, inst, notes, render.Options{
 		Tempo: bpm, SampleRate: c.SampleRate, TraceRate: c.ControlRate,

@@ -53,9 +53,9 @@ func TestDemosDoNotClick(t *testing.T) {
 				vel = *n.Velocity
 			}
 			if n.Duration != nil {
-				dur = n.Duration.Sec(bpm)
+				dur = n.Duration.SecondsAt(bpm)
 			}
-			notes = append(notes, render.Note{Key: n.Key, Velocity: vel, Start: n.Start.Sec(bpm), Duration: dur})
+			notes = append(notes, render.Note{Key: n.Key, Velocity: vel, Start: n.Start.SecondsAt(bpm), Duration: dur})
 		}
 		res, err := render.Render(f, d.Instrument, notes, render.Options{Tempo: bpm})
 		if err != nil {
