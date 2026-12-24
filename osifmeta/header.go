@@ -38,12 +38,9 @@ type Info struct {
 	Doc *Document
 	// RawDoc is the document exactly as stored.
 	RawDoc []byte
-	// StreamInfo values.
-	SampleRate    uint32
-	Channels      int
-	BitsPerSample int
-	Frames        int64
-	MD5           [16]byte
+	// Audio is what STREAMINFO says. ReadInfo has checked that Doc.Audio says
+	// the same.
+	Audio
 }
 
 // ReadInfoFile is ReadInfo for the file at path.
@@ -76,28 +73,11 @@ func ReadInfo(r io.Reader) (*Info, error) {
 	}
 	// The audio object must match STREAMINFO, or its frame positions are
 	// invalid; docrules compares them along with the other document rules.
-	err = validate(doc, &docrules.StreamInfo{
-		SampleRate:    a.SampleRate,
-		Channels:      int(a.Channels),
-		BitsPerSample: int(a.BitsPerSample),
-		Frames:        a.Frames,
-		MD5:           a.MD5,
-	})
-	if err != nil {
+	si := docrules.StreamInfo(a)
+	if err := validate(doc, &si); err != nil {
 		return nil, err
 	}
-	info := &Info{
-		Doc:           doc,
-		RawDoc:        raw,
-		SampleRate:    a.SampleRate,
-		Channels:      int(a.Channels),
-		BitsPerSample: int(a.BitsPerSample),
-		Frames:        int64(a.Frames),
-	}
-	if _, err := hex.Decode(info.MD5[:], []byte(a.MD5)); err != nil {
-		return nil, err
-	}
-	return info, nil
+	return &Info{Doc: doc, RawDoc: raw, Audio: a}, nil
 }
 
 // readHeader reads the metadata blocks up to the first audio frame, and
@@ -188,10 +168,10 @@ func parseStreamInfo(si []byte) (Audio, error) {
 	// total samples (36).
 	x := binary.BigEndian.Uint64(si[10:18])
 	a := Audio{
-		SampleRate:    uint32(x >> 44),
-		Channels:      uint8((x>>41)&0x7) + 1,
-		BitsPerSample: uint8((x>>36)&0x1f) + 1,
-		Frames:        x & (1<<36 - 1),
+		SampleRate:    int(x >> 44),
+		Channels:      int((x>>41)&0x7) + 1,
+		BitsPerSample: int((x>>36)&0x1f) + 1,
+		Frames:        int64(x & (1<<36 - 1)),
 		MD5:           hex.EncodeToString(si[18:34]),
 	}
 	if a.SampleRate == 0 {

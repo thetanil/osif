@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"crypto/md5"
+	"encoding/hex"
 	"fmt"
 	"io"
 	"os"
@@ -14,16 +15,10 @@ import (
 
 // File is a decoded OSIF file.
 type File struct {
-	Doc *Document
-	// RawDoc is the document exactly as stored.
-	RawDoc []byte
-	// StreamInfo values.
-	SampleRate    uint32
-	Channels      int
-	BitsPerSample int
-	Frames        int64
-	MD5           [16]byte
-	// Samples holds the decoded audio per channel, as integers.
+	// Info is the header: the document and the audio format.
+	osifmeta.Info
+	// Samples holds the decoded audio, one slice of Frames integers per
+	// channel.
 	Samples [][]int32
 }
 
@@ -52,15 +47,7 @@ func Read(r io.Reader) (*File, error) {
 	if err != nil {
 		return nil, err
 	}
-	f := &File{
-		Doc:           info.Doc,
-		RawDoc:        info.RawDoc,
-		SampleRate:    info.SampleRate,
-		Channels:      info.Channels,
-		BitsPerSample: info.BitsPerSample,
-		Frames:        info.Frames,
-		MD5:           info.MD5,
-	}
+	f := &File{Info: *info}
 	if err := decodeAudio(br, f); err != nil {
 		return nil, err
 	}
@@ -113,10 +100,8 @@ func decodeAudio(r io.Reader, f *File) (err error) {
 	if got := int64(len(f.Samples[0])); got != f.Frames {
 		return fmt.Errorf("decoded %d frames, STREAMINFO says %d", got, f.Frames)
 	}
-	var got [16]byte
-	copy(got[:], sum.Sum(nil))
-	if got != f.MD5 {
-		return fmt.Errorf("decoded audio MD5 %x does not match STREAMINFO %x", got, f.MD5)
+	if got := hex.EncodeToString(sum.Sum(nil)); got != f.MD5 {
+		return fmt.Errorf("decoded audio MD5 %s does not match STREAMINFO %s", got, f.MD5)
 	}
 	return nil
 }

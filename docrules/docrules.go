@@ -44,10 +44,10 @@ func (p Problem) String() string {
 // StreamInfo holds the STREAMINFO values that the document's audio object must
 // match (section 3).
 type StreamInfo struct {
-	SampleRate    uint32
+	SampleRate    int
 	Channels      int
 	BitsPerSample int
-	Frames        uint64
+	Frames        int64  // samples per channel
 	MD5           string // 32 hexadecimal digits
 }
 
@@ -200,7 +200,7 @@ func (c *checker) streamInfo(audio map[string]any) {
 	cmp("sampleRate", uint64(si.SampleRate))
 	cmp("channels", uint64(si.Channels))
 	cmp("bitsPerSample", uint64(si.BitsPerSample))
-	cmp("frames", si.Frames)
+	cmp("frames", uint64(si.Frames))
 	if md5, ok := audio["md5"].(string); ok && !strings.EqualFold(md5, si.MD5) {
 		c.addf("/audio/md5", "is %s but STREAMINFO says %s", md5, si.MD5)
 	}

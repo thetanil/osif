@@ -177,10 +177,10 @@ func readContainer(data []byte) ([]byte, *docrules.StreamInfo, error) {
 	}
 	info := stream.Info
 	return doc, &docrules.StreamInfo{
-		SampleRate:    info.SampleRate,
+		SampleRate:    int(info.SampleRate),
 		Channels:      int(info.NChannels),
 		BitsPerSample: int(info.BitsPerSample),
-		Frames:        info.NSamples,
+		Frames:        int64(info.NSamples),
 		MD5:           hex.EncodeToString(info.MD5sum[:]),
 	}, nil
 }

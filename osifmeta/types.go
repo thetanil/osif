@@ -28,13 +28,16 @@ type Document struct {
 	Extensions  map[string]json.RawMessage `json:"extensions,omitempty"`
 }
 
-// Audio records the expected audio properties (section 3, Integrity).
+// Audio describes the audio of a file: the document's audio object, and the
+// same values as STREAMINFO gives them (section 3, Integrity). A reader checks
+// that the two are equal.
 type Audio struct {
-	SampleRate    uint32 `json:"sampleRate"`
-	Channels      uint8  `json:"channels"`
-	BitsPerSample uint8  `json:"bitsPerSample"`
-	Frames        uint64 `json:"frames"`
-	MD5           string `json:"md5"`
+	SampleRate    int   `json:"sampleRate"` // in Hz
+	Channels      int   `json:"channels"`
+	BitsPerSample int   `json:"bitsPerSample"`
+	Frames        int64 `json:"frames"` // samples per channel
+	// MD5 is the signature of the decoded audio, as 32 hexadecimal digits.
+	MD5 string `json:"md5"`
 }
 
 // Region is a range of frames with optional loops and a root pitch (section 5).

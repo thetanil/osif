@@ -22,7 +22,7 @@ func rampFile(t *testing.T, frames int, doc string) *osif.File {
 		t.Fatal(err)
 	}
 	d.Format, d.Version = "OSIF", "0.1.0"
-	d.Audio = osif.Audio{SampleRate: rate, Channels: 1, BitsPerSample: 16, Frames: uint64(frames)}
+	d.Audio = osif.Audio{SampleRate: rate, Channels: 1, BitsPerSample: 16, Frames: int64(frames)}
 	if err := osif.Validate(d); err != nil {
 		t.Fatal(err)
 	}
@@ -30,7 +30,7 @@ func rampFile(t *testing.T, frames int, doc string) *osif.File {
 	for i := range s {
 		s[i] = int32(i + 1)
 	}
-	return &osif.File{Doc: d, SampleRate: rate, Channels: 1, BitsPerSample: 16, Frames: int64(frames), Samples: [][]int32{s}}
+	return &osif.File{Info: osif.Info{Doc: d, Audio: d.Audio}, Samples: [][]int32{s}}
 }
 
 // played converts output samples back to the frame numbers that produced them.

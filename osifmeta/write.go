@@ -119,7 +119,7 @@ func PackFLAC(data, doc []byte) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	frames, err := flacfile.ScanFrames(audio, a.Frames)
+	frames, err := flacfile.ScanFrames(audio, uint64(a.Frames))
 	if err != nil {
 		return nil, err
 	}

@@ -19,7 +19,7 @@ func waveFile(t *testing.T, frames int, doc string, wave func(i int) float64) *o
 		t.Fatal(err)
 	}
 	d.Format, d.Version = "OSIF", "0.1.0"
-	d.Audio = osif.Audio{SampleRate: dcRate, Channels: 1, BitsPerSample: 16, Frames: uint64(frames)}
+	d.Audio = osif.Audio{SampleRate: dcRate, Channels: 1, BitsPerSample: 16, Frames: int64(frames)}
 	if err := osif.Validate(d); err != nil {
 		t.Fatal(err)
 	}
@@ -27,7 +27,7 @@ func waveFile(t *testing.T, frames int, doc string, wave func(i int) float64) *o
 	for i := range s {
 		s[i] = int32(math.Round(wave(i) * 16384))
 	}
-	return &osif.File{Doc: d, SampleRate: dcRate, Channels: 1, BitsPerSample: 16, Frames: int64(frames), Samples: [][]int32{s}}
+	return &osif.File{Info: osif.Info{Doc: d, Audio: d.Audio}, Samples: [][]int32{s}}
 }
 
 func full(int) float64 { return 1 }

@@ -36,7 +36,7 @@ func Pack(audio, doc []byte) ([]byte, error) {
 		if err != nil {
 			return nil, err
 		}
-		if audio, err = EncodePCM(pcm.Samples, uint32(pcm.SampleRate), pcm.BitsPerSample); err != nil {
+		if audio, err = EncodePCM(pcm.Samples, pcm.SampleRate, pcm.BitsPerSample); err != nil {
 			return nil, err
 		}
 	}

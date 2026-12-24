@@ -163,9 +163,7 @@ func TestReadInfo(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := &Info{Doc: f.Doc, RawDoc: f.RawDoc, SampleRate: f.SampleRate, Channels: f.Channels,
-		BitsPerSample: f.BitsPerSample, Frames: f.Frames, MD5: f.MD5}
-	if !reflect.DeepEqual(info, want) {
+	if want := &f.Info; !reflect.DeepEqual(info, want) {
 		t.Errorf("got  %+v\nwant %+v", info, want)
 	}
 	if _, err := Read(bytes.NewReader(header)); err == nil {
