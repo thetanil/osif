@@ -1,6 +1,6 @@
 {
   "format": "OSIF",
-  "version": "1.0.4",
+  "version": "2.0.0",
   "regions": [
     { "id": "looped", "name": "Forward loop, root in Hz", "start": 0, "end": 8000,
       "root": { "hz": 250 }, "loop": { "start": 4000, "end": 8000 } },
@@ -21,7 +21,7 @@
       "name": "Points envelope with a sustain point, fadeout and velocity scaling",
       "volume": 0.8,
       "keymap": [{ "keys": [0, 127], "region": "looped" }],
-      "voice": { "maxVoices": 0, "fadeout": { "seconds": 0.25 }, "velocityAmount": 0.5 },
+      "voice": { "maxVoices": 0, "fadeOut": { "seconds": 0.25 }, "velocityAmount": 0.5 },
       "modulators": [
         { "id": "env", "type": "points", "target": "volume", "amount": 1,
           "points": [
@@ -38,7 +38,7 @@
       "requires": ["osif.polyphony", "osif.sustainLoop"],
       "name": "Sustain loop on volume, free loop on pan, partial depth",
       "keymap": [{ "keys": [0, 127], "region": "looped" }],
-      "voice": { "maxVoices": 0, "fadeout": { "seconds": 0.5 } },
+      "voice": { "maxVoices": 0, "fadeOut": { "seconds": 0.5 } },
       "modulators": [
         { "id": "amp", "type": "points", "target": "volume", "amount": 0.75,
           "points": [
@@ -109,7 +109,7 @@
       "requires": ["osif.modulation", "osif.polyphony"],
       "name": "Sine LFO on pitch, retrigger, phase and fade-in",
       "keymap": [{ "keys": [0, 127], "region": "looped" }],
-      "voice": { "maxVoices": 0, "fadeout": { "seconds": 0.1 } },
+      "voice": { "maxVoices": 0, "fadeOut": { "seconds": 0.1 } },
       "modulators": [
         { "id": "vib", "type": "lfo", "target": "pitch", "amount": 50,
           "shape": "sine", "rate": { "hz": 5 }, "phase": 0.25, "trigger": "retrigger",
@@ -201,7 +201,7 @@
         { "keys": [72, 83], "region": "pingpong" },
         { "keys": [84, 95], "region": "edge" }
       ],
-      "voice": { "maxVoices": 0, "fadeout": { "seconds": 0.05 } },
+      "voice": { "maxVoices": 0, "fadeOut": { "seconds": 0.05 } },
       "modulators": [
         { "id": "env", "type": "points", "target": "volume", "amount": 1,
           "points": [
@@ -216,7 +216,7 @@
       "requires": ["osif.polyphony"],
       "name": "A two-voice limit that cuts the oldest voice",
       "keymap": [{ "keys": [0, 127], "region": "looped" }],
-      "voice": { "maxVoices": 2, "fadeout": { "seconds": 0.5 } },
+      "voice": { "maxVoices": 2, "fadeOut": { "seconds": 0.5 } },
       "modulators": [
         { "id": "amp", "type": "adsr", "target": "volume", "amount": 1,
           "attack": { "seconds": 0.01 }, "decay": { "seconds": 0.1 }, "sustain": 0.7, "release": { "seconds": 0.4 } }
@@ -245,7 +245,7 @@
         { "id": "rnd", "type": "random", "target": "volume", "amount": 0.3, "out": [0, 1] },
         { "id": "trem", "type": "lfo", "target": "volume", "amount": 0.5, "shape": "sine", "rate": { "hz": 6 } },
         { "id": "depth", "type": "tracking", "target": "mod.amount", "of": "trem", "amount": 1,
-          "source": "note", "in": [36, 96], "out": [0, 1] }
+          "source": "key", "in": [36, 96], "out": [0, 1] }
       ]
     },
     {
@@ -254,7 +254,7 @@
       "name": "The points-sustain instrument with its sustain point written as the pair [2, 2]",
       "volume": 0.8,
       "keymap": [{ "keys": [0, 127], "region": "looped" }],
-      "voice": { "maxVoices": 0, "fadeout": { "seconds": 0.25 }, "velocityAmount": 0.5 },
+      "voice": { "maxVoices": 0, "fadeOut": { "seconds": 0.25 }, "velocityAmount": 0.5 },
       "modulators": [
         { "id": "env", "type": "points", "target": "volume", "amount": 1,
           "points": [
@@ -272,7 +272,7 @@
       "volume": 0.9,
       "pan": -0.2,
       "keymap": [{ "keys": [0, 127], "region": "looped" }],
-      "voice": { "fadeout": { "seconds": 0.2 }, "velocityAmount": 0.5 },
+      "voice": { "fadeOut": { "seconds": 0.2 }, "velocityAmount": 0.5 },
       "modulators": [
         { "id": "shape", "type": "points", "target": "volume", "amount": 0.5,
           "points": [
@@ -301,7 +301,7 @@
         { "keys": [72, 83], "region": "pingpong" },
         { "keys": [84, 95], "region": "edge" }
       ],
-      "voice": { "fadeout": { "seconds": 0.05 } }
+      "voice": { "fadeOut": { "seconds": 0.05 } }
     }
   ]
 }

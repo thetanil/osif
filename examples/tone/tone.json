@@ -1,6 +1,6 @@
 {
   "format": "OSIF",
-  "version": "1.0.4",
+  "version": "2.0.0",
   "regions": [
     {
       "id": "tone",
@@ -46,7 +46,7 @@
       ],
       "voice": {
         "maxVoices": 0,
-        "fadeout": {
+        "fadeOut": {
           "seconds": 0.3
         }
       },
