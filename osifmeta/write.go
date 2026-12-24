@@ -19,6 +19,7 @@ func osifBlock(doc []byte) flacfile.Block {
 	return flacfile.Block{Type: flacfile.ApplicationBlock, Data: append(app, doc...)}
 }
 
+// isOSIF reports whether b is an application block with the OSIF ID.
 func isOSIF(b flacfile.Block) bool {
 	return b.Type == flacfile.ApplicationBlock && len(b.Data) >= 4 && binary.BigEndian.Uint32(b.Data) == AppID
 }

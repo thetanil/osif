@@ -433,6 +433,24 @@ func TestValidateRenderedFields(t *testing.T) {
 		{func(in *Instrument) {
 			in.Modulators = []Modulator{{ID: "m", Type: "tracking", Target: "pitch", Amount: 1, Out: &[2]float64{0, 1}}}
 		}, "/modulators/0/source"},
+		// The range of amount and of point values follows the target.
+		{func(in *Instrument) {
+			in.Modulators = []Modulator{{ID: "m", Type: "random", Target: "volume", Amount: 1.5, Out: &[2]float64{0, 1}}}
+		}, "/modulators/0/amount"},
+		{func(in *Instrument) {
+			in.Modulators = []Modulator{{ID: "m", Type: "random", Target: "pitch", Amount: -1200, Out: &[2]float64{0, 1}}}
+		}, ""},
+		{func(in *Instrument) {
+			in.Modulators = []Modulator{
+				{ID: "m", Type: "random", Target: "pan", Amount: 1, Out: &[2]float64{0, 1}},
+				{ID: "r", Type: "random", Target: "mod.rate", Of: "m", Amount: 0, Out: &[2]float64{0, 1}},
+			}
+		}, "/modulators/1/amount"},
+		{func(in *Instrument) {
+			zero := 0.0
+			in.Modulators = []Modulator{{ID: "m", Type: "points", Target: "volume", Amount: 1,
+				Points: []Point{{Time: TimeValue{Seconds: &zero}, Value: -0.5}}}}
+		}, "/modulators/0/points/0/value"},
 	} {
 		doc := base()
 		c.edit(&doc.Instruments[0])
@@ -507,6 +525,61 @@ func TestSkipsLaterFeatureUnchecked(t *testing.T) {
 	if doc, err := ParseDocument([]byte(region)); err == nil {
 		if err := Validate(doc); err == nil {
 			t.Error("want a bad region rejected")
+		}
+	}
+}
+
+// lyingFile returns a file whose STREAMINFO, and the document's audio object
+// with it, claim a format the audio frames do not have. patch edits the eight
+// STREAMINFO bytes that pack the sample rate, channels, bits per sample and
+// frame count.
+func lyingFile(t *testing.T, samples [][]int32, patch func(packed uint64) uint64) []byte {
+	t.Helper()
+	flac, err := EncodePCM(samples, 44100, 16)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const packedAt = 4 + 4 + 10 // after the marker, the block header and ten bytes of STREAMINFO
+	binary.BigEndian.PutUint64(flac[packedAt:], patch(binary.BigEndian.Uint64(flac[packedAt:])))
+	a, err := StreamInfoAudio(flac)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var m map[string]any
+	if err := json.Unmarshal([]byte(testDoc), &m); err != nil {
+		t.Fatal(err)
+	}
+	m["audio"] = a
+	doc, _ := json.Marshal(m)
+	out, err := Embed(flac, doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+// TestReadDistrustsStreamInfo reads files whose header lies about the audio.
+// Read must return an error, not allocate what the header claims or index
+// past the channels it names.
+func TestReadDistrustsStreamInfo(t *testing.T) {
+	mono := [][]int32{sine(1000, 44100, 440, 0.5)}
+	stereo := [][]int32{mono[0], mono[0]}
+	for _, c := range []struct {
+		name    string
+		samples [][]int32
+		patch   func(uint64) uint64
+		want    string
+	}{
+		// 2^36 - 1 frames would be half a terabyte of samples.
+		{"frame count", mono, func(x uint64) uint64 { return x | (1<<36 - 1) }, "STREAMINFO says"},
+		{"fewer frames", [][]int32{sine(9000, 44100, 440, 0.5)}, func(x uint64) uint64 { return x&^(1<<36-1) | 2000 }, "more than the 2000 frames"},
+		{"one channel for two", stereo, func(x uint64) uint64 { return x &^ (7 << 41) }, "channels"},
+		{"two channels for one", mono, func(x uint64) uint64 { return x | 1<<41 }, "channels"},
+		{"bits per sample", mono, func(x uint64) uint64 { return x&^(0x1f<<36) | 23<<36 }, "bits"},
+	} {
+		_, err := Read(bytes.NewReader(lyingFile(t, c.samples, c.patch)))
+		if err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: want an error naming %q, got %v", c.name, c.want, err)
 		}
 	}
 }

@@ -20,6 +20,13 @@ func EncodePCM(samples [][]int32, sampleRate uint32, bitsPerSample int) ([]byte,
 	if nch < 1 || nch > 2 {
 		return nil, fmt.Errorf("need 1 or 2 channels, got %d", nch)
 	}
+	// Larger values do not fit their STREAMINFO fields and would be cut short.
+	if sampleRate == 0 || sampleRate >= 1<<20 {
+		return nil, fmt.Errorf("sample rate must be 1 to %d, got %d", 1<<20-1, sampleRate)
+	}
+	if bitsPerSample < 4 || bitsPerSample > 32 {
+		return nil, fmt.Errorf("bits per sample must be 4 to 32, got %d", bitsPerSample)
+	}
 	n := len(samples[0])
 	for _, ch := range samples {
 		if len(ch) != n {
@@ -82,11 +89,15 @@ func setBlockSizes(stream []byte, block uint16) {
 	binary.BigEndian.PutUint16(stream[maxSize:], block)
 }
 
+// memWriteSeeker is an io.WriteSeeker over a byte slice that grows. The
+// encoder seeks back to fill in STREAMINFO once it has written the audio.
 type memWriteSeeker struct {
 	buf []byte
 	pos int
 }
 
+// Write implements io.Writer. It overwrites from the current position and
+// grows the slice as needed.
 func (m *memWriteSeeker) Write(p []byte) (int, error) {
 	if need := m.pos + len(p); need > len(m.buf) {
 		m.buf = append(m.buf, make([]byte, need-len(m.buf))...)
@@ -96,6 +107,7 @@ func (m *memWriteSeeker) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
+// Seek implements io.Seeker.
 func (m *memWriteSeeker) Seek(off int64, whence int) (int64, error) {
 	switch whence {
 	case io.SeekStart:

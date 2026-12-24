@@ -144,9 +144,20 @@ type lfo struct {
 	unipolar       bool
 	// transport is the host transport time at note-on, for free LFOs.
 	transport float64
+	// A random shape draws one value per cycle, in order (section 9.7).
+	// randVal is the value of cycle randCycle; randCycle is -1 before the
+	// first draw.
 	gen       *rng.Gen
-	randVals  []float64 // bipolar random value per cycle, generated on demand
+	randCycle int64
+	randVal   float64
 }
+
+// maxRandomSkip is the most cycles a random LFO draws values for in one step.
+// A rate far above the output sample rate passes many cycles between two
+// samples, and drawing a value for each would let a file stall the renderer.
+// Past this the LFO jumps ahead, so its values no longer match section 9.7,
+// at rates where no two samples share a cycle anyway.
+const maxRandomSkip = 1 << 12
 
 func newLFO(m *osif.Modulator, bpm float64, unipolar bool, transport float64, seed, noteIndex, modIndex uint32) *lfo {
 	l := &lfo{
@@ -156,6 +167,7 @@ func newLFO(m *osif.Modulator, bpm float64, unipolar bool, transport float64, se
 		hz:        m.Rate.HzAt(bpm),
 		unipolar:  unipolar,
 		transport: transport,
+		randCycle: -1,
 	}
 	if l.trigger == "" {
 		l.trigger = "retrigger"
@@ -172,12 +184,26 @@ func newLFO(m *osif.Modulator, bpm float64, unipolar bool, transport float64, se
 	return l
 }
 
-// randomAt returns the random value held for cycle k, counted from 0.
+// randomAt returns the random value held for cycle k, counted from 0. Cycles
+// are asked for in order, as time only moves forward: an earlier cycle than
+// the last one asked for gets that last value.
 func (l *lfo) randomAt(k int64) float64 {
-	for int64(len(l.randVals)) <= k {
-		l.randVals = append(l.randVals, 2*l.gen.Float()-1)
+	steps := min(k-l.randCycle, maxRandomSkip)
+	for ; steps > 0; steps-- {
+		l.randVal = 2*l.gen.Float() - 1
 	}
-	return l.randVals[k]
+	l.randCycle = max(l.randCycle, k)
+	return l.randVal
+}
+
+// cycleIndex is the whole number of cycles in cycles, held to a range that
+// converts to an integer.
+func cycleIndex(cycles float64) int64 {
+	const limit = 1 << 62
+	if !(cycles > 0) { // also NaN
+		return 0
+	}
+	return int64(math.Floor(math.Min(cycles, limit)))
 }
 
 // shapeAt returns the bipolar value at phase x in [0, 1]. x = 1 gives the
@@ -229,7 +255,7 @@ func (l *lfo) value(t float64) float64 {
 		}
 	case l.shape == "random":
 		// A new value at the start of every cycle; the first at time zero.
-		b = l.randomAt(int64(math.Floor(cycles)))
+		b = l.randomAt(cycleIndex(cycles))
 	default:
 		x := l.phase + cycles
 		b = shapeAt(l.shape, x-math.Floor(x))

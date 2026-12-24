@@ -32,6 +32,8 @@ type Problem struct {
 	Message string
 }
 
+// String returns the problem as "path: message", with "/" for the document
+// itself.
 func (p Problem) String() string {
 	if p.Path == "" {
 		return "/: " + p.Message

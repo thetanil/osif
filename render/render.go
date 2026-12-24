@@ -53,7 +53,7 @@ type Result struct {
 	Channels [][]float64
 	// Ignored lists features that were not rendered, each as a JSON Pointer
 	// into the document with a reason. The renderer implements every feature
-	// of version 0.1, so it is empty; it is kept so that the test vectors
+	// of version 1.0, so it is empty; it is kept so that the test vectors
 	// keep their shape.
 	Ignored []Ignored
 	Trace   *Trace
@@ -105,6 +105,22 @@ const Declick = 0.002
 // GainTimeConstant is the time constant of each of the two filters that
 // smooth a voice's gain (Declick).
 const GainTimeConstant = Declick / 3
+
+// MaxOctaves and MaxStep are limits of this renderer, not of the format. Pitch
+// modulation is held within MaxOctaves octaves either way, and a voice reads
+// at most MaxStep source frames, and at least 1/MaxStep, for each output
+// sample. A document can ask for more, since amounts in cents and root
+// frequencies have no upper bound, and without a limit such a file could stall
+// the renderer or run it out of its audio. The limits bound only the audio:
+// control values and traces are not clamped.
+const (
+	MaxOctaves = 20
+	MaxStep    = 1 << 16
+)
+
+// MaxFrames is the longest output Render makes, in frames: over 12 hours at
+// 48 kHz. Render returns an error for notes that need more.
+const MaxFrames = math.MaxInt32
 
 // silent is the gain below which a fading voice is finished: -120 dB.
 const silent = 1e-6
@@ -183,7 +199,18 @@ type renderer struct {
 	opt       Options
 }
 
-// Render plays notes on the instrument with the given id.
+// Render plays notes on the instrument with the given id, and returns the
+// audio with every voice mixed to stereo.
+//
+// f must come from osif.Read or osif.ReadFile, which validate it. Render
+// relies on that and does not check the document again. It returns
+// osif.ErrSkipped for an instrument that requires an extension or a feature of
+// a later version, and an error for a note that is out of range.
+//
+// A file is untrusted input, and Render treats it so: no document that
+// osif.Read accepts makes it panic, stall or allocate beyond the size of its
+// output. See MaxOctaves and MaxStep. The notes and options are the caller's
+// own, and Render allocates the output they ask for, up to MaxFrames.
 func Render(f *osif.File, instrumentID string, notes []Note, opt Options) (*Result, error) {
 	inst, err := f.Doc.Instrument(instrumentID, nil)
 	if err != nil {
@@ -203,7 +230,7 @@ func Render(f *osif.File, instrumentID string, notes []Note, opt Options) (*Resu
 	if r.bpm == 0 {
 		r.bpm = DefaultTempo
 	}
-	if r.bpm < 0 {
+	if !(r.bpm > 0) || math.IsInf(r.bpm, 0) {
 		return nil, errors.New("tempo must be positive")
 	}
 	if opt.SampleRate == 0 {
@@ -215,6 +242,9 @@ func Render(f *osif.File, instrumentID string, notes []Note, opt Options) (*Resu
 	r.outRate = float64(opt.SampleRate)
 	if opt.MaxTail == 0 {
 		opt.MaxTail = 10
+	}
+	if !(opt.MaxTail >= 0) {
+		return nil, errors.New("MaxTail must not be negative")
 	}
 	r.opt = opt
 	r.declick = Declick * r.outRate
@@ -233,8 +263,12 @@ func Render(f *osif.File, instrumentID string, notes []Note, opt Options) (*Resu
 		if n.Velocity < 0 || n.Velocity > 1 {
 			return nil, fmt.Errorf("note velocity %v out of range 0..1", n.Velocity)
 		}
-		if n.Start < 0 || n.Duration < 0 {
-			return nil, errors.New("note start and duration must not be negative")
+		// Written so that NaN fails too.
+		if !(n.Start >= 0) || !(n.Duration >= 0) || math.IsInf(n.Start+n.Duration, 0) {
+			return nil, errors.New("note start and duration must be finite and not negative")
+		}
+		if frames := (n.Start + n.Duration + opt.MaxTail) * r.outRate; !(frames < MaxFrames) {
+			return nil, fmt.Errorf("the render would be longer than %d frames", int64(MaxFrames))
 		}
 	}
 	if r.filter, err = inst.FilterSettings(); err != nil {
@@ -253,9 +287,8 @@ func Render(f *osif.File, instrumentID string, notes []Note, opt Options) (*Resu
 
 func (r *renderer) run(notes []Note, tr *Trace) [][]float64 {
 	type event struct {
-		at   int64
-		off  bool
-		note int // index into notes
+		at   int64 // output sample of the note-on
+		note int   // index into notes
 	}
 	sorted := make([]int, len(notes))
 	for i := range sorted {
@@ -621,11 +654,12 @@ func (r *renderer) step(v *voice, i int64, out [][]float64) bool {
 
 	// Pitch follows its target at a limited rate too, so a step in pitch
 	// bends the waveform instead of putting a corner in it.
+	cents = limitCents(cents)
 	if v.sounding {
 		cents = v.cents + math.Max(-r.centsSlew, math.Min(r.centsSlew, cents-v.cents))
 	}
 	v.cents, v.sounding = cents, true
-	speed := v.baseStep * math.Exp2(cents/1200)
+	speed := limitStep(v.baseStep * math.Exp2(cents/1200))
 	end := 1.0
 	if v.loop == nil && r.declick > 0 {
 		// Fade over the last 2 Declick before the region runs out.
@@ -656,6 +690,27 @@ func (r *renderer) step(v *voice, i int64, out [][]float64) bool {
 	return true
 }
 
+// limitCents holds pitch modulation within MaxOctaves. NaN, which sums of
+// very large amounts can produce, counts as no modulation.
+func limitCents(cents float64) float64 {
+	const limit = MaxOctaves * 1200
+	if math.IsNaN(cents) {
+		return 0
+	}
+	return math.Max(-limit, math.Min(limit, cents))
+}
+
+// limitStep holds the frames read per output sample within MaxStep.
+func limitStep(step float64) float64 {
+	if !(step >= 1.0/MaxStep) { // also NaN
+		return 1.0 / MaxStep
+	}
+	return math.Min(step, MaxStep)
+}
+
+// advanceLoop applies the voice's loop after its position has moved: it wraps
+// a forward loop, turns a ping-pong loop round, and ends a voice that has run
+// off a region with no loop.
 func (r *renderer) advanceLoop(v *voice) {
 	l := v.loop
 	if l == nil {
@@ -678,17 +733,34 @@ func (r *renderer) advanceLoop(v *voice) {
 		}
 		return
 	}
-	for {
+	// A step can be many times longer than a short loop, so the turns are
+	// counted by division instead of made one at a time. over is how far the
+	// position has run past the end it was heading for; each whole span in it
+	// is one more turn.
+	span := hi - lo
+	switch {
+	case v.dir > 0 && v.pos > hi:
+		over := v.pos - hi
+		turns := math.Floor(over / span)
+		v.turned = true
 		switch {
-		case v.dir > 0 && v.pos > hi:
-			v.pos = 2*hi - v.pos
-			v.dir = -1
-			v.turned = true
-		case v.dir < 0 && v.pos < lo:
-			v.pos = 2*lo - v.pos
-			v.dir = 1
+		case turns == 0:
+			v.pos, v.dir = 2*hi-v.pos, -1
+		case math.Mod(turns, 2) == 0:
+			v.pos, v.dir = hi-(over-turns*span), -1
 		default:
-			return
+			v.pos, v.dir = lo+(over-turns*span), 1
+		}
+	case v.dir < 0 && v.pos < lo:
+		over := lo - v.pos
+		turns := math.Floor(over / span)
+		switch {
+		case turns == 0:
+			v.pos, v.dir = 2*lo-v.pos, 1
+		case math.Mod(turns, 2) == 0:
+			v.pos, v.dir = lo+(over-turns*span), 1
+		default:
+			v.pos, v.dir, v.turned = hi-(over-turns*span), -1, true
 		}
 	}
 }
